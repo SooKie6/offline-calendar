@@ -12,6 +12,7 @@
     <div class="header-bar">
       <h2 id="ym-title">2026 年 11 月</h2>
       <div class="header-actions">
+        <button class="help-btn" id="help-btn" title="设置与快捷键">?</button>
         <button class="theme-btn" id="theme-btn" title="切换主题">主题</button>
         <div class="year-month-control">
           <button id="step-minus" title="上一个">−</button>
@@ -22,9 +23,7 @@
       </div>
     </div>
 
-    <div class="week-header">
-      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
-    </div>
+    <div class="week-header" id="week-header"></div>
     <div class="calendar-grid" id="calendar-grid"></div>
     <button class="today-link" id="today-btn">回到今天</button>
   </div>
@@ -34,7 +33,13 @@
 
     <div class="weather-card">
       <div class="weather-main">
-        <div class="weather-visual"></div>
+        <svg class="weather-visual icon-sunny" id="weather-visual" viewBox="0 0 64 64" aria-hidden="true">
+          <g class="icon-sunny"><circle cx="32" cy="32" r="18" fill="#ffd400"/></g>
+          <g class="icon-cloudy"><circle cx="24" cy="27" r="14" fill="#fff"/><circle cx="40" cy="34" r="17" fill="#e6e9ef"/></g>
+          <g class="icon-rain"><circle cx="32" cy="25" r="17" fill="#cfd8e3"/><path d="M22 45l-3 8M32 45l-3 8M42 45l-3 8" stroke="#4aa3ff" stroke-width="3" stroke-linecap="round"/></g>
+          <g class="icon-snow"><circle cx="32" cy="25" r="17" fill="#e8eef5"/><circle cx="24" cy="48" r="2.5" fill="#7cc7ff"/><circle cx="32" cy="51" r="2.5" fill="#7cc7ff"/><circle cx="40" cy="48" r="2.5" fill="#7cc7ff"/></g>
+          <g class="icon-haze"><circle cx="32" cy="32" r="17" fill="#c9ced6"/><path d="M18 34h28M20 40h24" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+        </svg>
         <div class="weather-info">
           <div id="weather-type">天气</div>
           <div class="weather-temp" id="weather-temp">--°C</div>
@@ -84,13 +89,47 @@
         <input type="time" id="todo-time">
       </div>
     </div>
-    <div class="form-item">
-      <label>备注</label>
-      <textarea id="todo-desc" rows="3" placeholder="备注信息"></textarea>
-    </div>
+      <div class="form-item">
+        <label>备注</label>
+        <textarea id="todo-desc" rows="3" placeholder="备注信息"></textarea>
+      </div>
+      <div class="form-item">
+        <label>提醒</label>
+        <select id="todo-remind">
+          <option value="">不提醒</option>
+          <option value="ontime">准时提醒</option>
+          <option value="10m">提前 10 分钟</option>
+          <option value="1h">提前 1 小时</option>
+          <option value="1d">提前 1 天</option>
+        </select>
+      </div>
     <div class="modal-btns">
       <button class="cancel" id="modal-cancel">取消</button>
       <button class="save" id="modal-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="app-modal">
+  <div class="modal-box">
+    <h3>设置与快捷键</h3>
+    <div class="form-item">
+      <label>每周起始</label>
+      <div class="segment">
+        <button id="week-sunday">周日</button>
+        <button id="week-monday">周一</button>
+      </div>
+    </div>
+    <div class="shortcut-list">
+      <div><kbd>←</kbd><kbd>→</kbd><span>上一天 / 下一天</span></div>
+      <div><kbd>↑</kbd><kbd>↓</kbd><span>上一周 / 下一周</span></div>
+      <div><kbd>Shift</kbd><kbd>←</kbd><kbd>→</kbd><span>上一月 / 下一月</span></div>
+      <div><kbd>Shift</kbd><kbd>↑</kbd><kbd>↓</kbd><span>上一年 / 下一年</span></div>
+      <div><kbd>空格</kbd><kbd>Enter</kbd><kbd>Esc</kbd><span>回到今天</span></div>
+    </div>
+    <div class="form-tip">日程提醒使用 uTools 本地通知，不联网，数据仅存本机。</div>
+    <div class="modal-btns">
+      <button class="save" id="app-close">知道了</button>
     </div>
   </div>
 </div>

@@ -4,6 +4,12 @@ utools.onPluginEnter(() => {
   if (appInited) renderCalendar();
 });
 
+utools.onScheduleTrigger(({ code }) => {
+  if (!code.startsWith("todo-")) return;
+  const todo = todoData.find((item) => item.id === code.slice(5));
+  utools.showNotification(todo ? `${todo.title} 要开始啦` : "日程提醒");
+});
+
 const Lunar = window.LunarCalendar;
 const CD = window.CalendarData;
 const CityData = window.CityData || [];
@@ -13,7 +19,9 @@ const THEME_KEY = "calendar/theme";
 const WEATHER_HOST_KEY = "calendar/qweatherHost";
 const WEATHER_KEY_KEY = "calendar/qweatherKey";
 const CITY_KEY = "calendar/city";
+const WEEK_START_KEY = "calendar/weekStart";
 const DEFAULT_WEATHER_KEY = "";
+const REMIND_OFFSETS = { ontime: 0, "10m": 10 * 60 * 1000, "1h": 60 * 60 * 1000, "1d": 24 * 60 * 60 * 1000 };
 const DEFAULT_CITY = {
   adCode: "110000",
   countyName: "北京市",
@@ -32,6 +40,7 @@ const THEMES = [
 ];
 
 let stepUnit = "month";
+let weekStart = Number(getStorage(WEEK_START_KEY, 0)) === 1 ? 1 : 0;
 let currentYear = new Date().getFullYear();
 let currentMonth = new Date().getMonth();
 let selectDay = "";
@@ -178,6 +187,7 @@ function initApp() {
   dom = {
     ymTitle: document.getElementById("ym-title"),
     calendarGrid: document.getElementById("calendar-grid"),
+    weekHeader: document.getElementById("week-header"),
     stepMinus: document.getElementById("step-minus"),
     stepPlus: document.getElementById("step-plus"),
     unitYear: document.getElementById("unit-year"),
@@ -185,6 +195,7 @@ function initApp() {
     clock: document.getElementById("clock"),
     todayBtn: document.getElementById("today-btn"),
     themeBtn: document.getElementById("theme-btn"),
+    helpBtn: document.getElementById("help-btn"),
     dateDetail: document.getElementById("date-detail"),
     selectDateText: document.getElementById("select-date"),
     todoList: document.getElementById("todo-list"),
@@ -196,12 +207,14 @@ function initApp() {
     todoDate: document.getElementById("todo-date"),
     todoTime: document.getElementById("todo-time"),
     todoDesc: document.getElementById("todo-desc"),
+    todoRemind: document.getElementById("todo-remind"),
     modalCancel: document.getElementById("modal-cancel"),
     modalSave: document.getElementById("modal-save"),
     cityName: document.getElementById("city-name"),
     weatherTemp: document.getElementById("weather-temp"),
     weatherType: document.getElementById("weather-type"),
     weatherWind: document.getElementById("weather-wind"),
+    weatherVisual: document.getElementById("weather-visual"),
     refreshWeather: document.getElementById("refresh-weather"),
     weatherSetting: document.getElementById("weather-setting"),
     citySelectBtn: document.getElementById("city-select-btn"),
@@ -212,7 +225,11 @@ function initApp() {
     weatherHost: document.getElementById("weather-host"),
     weatherKey: document.getElementById("weather-key"),
     weatherCancel: document.getElementById("weather-cancel"),
-    weatherSave: document.getElementById("weather-save")
+    weatherSave: document.getElementById("weather-save"),
+    appModal: document.getElementById("app-modal"),
+    weekSunday: document.getElementById("week-sunday"),
+    weekMonday: document.getElementById("week-monday"),
+    appClose: document.getElementById("app-close")
   };
 
   applyTheme();
@@ -227,6 +244,10 @@ function initApp() {
   dom.unitMonth.onclick = () => setStepUnit("month");
   dom.todayBtn.onclick = goToday;
   dom.themeBtn.onclick = cycleTheme;
+  dom.helpBtn.onclick = openAppModal;
+  dom.weekSunday.onclick = () => setWeekStart(0);
+  dom.weekMonday.onclick = () => setWeekStart(1);
+  dom.appClose.onclick = closeAppModal;
   dom.addTodoBtn.onclick = openAddModal;
   dom.modalCancel.onclick = closeModal;
   dom.modalSave.onclick = saveTodo;
@@ -241,7 +262,9 @@ function initApp() {
   document.addEventListener("keydown", onKeyDown);
 
   dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
+  dom.themeBtn.innerText = THEMES[themeIndex].name;
   setStepUnit(stepUnit);
+  renderWeekHeader();
   updateClock();
   setInterval(updateClock, 1000);
   goToday();
@@ -264,6 +287,32 @@ function updateClock() {
   dom.clock.innerText = now.toTimeString().slice(0, 5);
 }
 
+function renderWeekHeader() {
+  const order = weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
+  dom.weekHeader.innerHTML = order
+    .map((i) => `<span>${CD.WEEK_NAME_MAP[i].label}</span>`)
+    .join("");
+}
+
+function setWeekStart(value) {
+  weekStart = value;
+  setStorage(WEEK_START_KEY, weekStart);
+  dom.weekSunday.classList.toggle("active", weekStart === 0);
+  dom.weekMonday.classList.toggle("active", weekStart === 1);
+  renderWeekHeader();
+  renderCalendar();
+}
+
+function openAppModal() {
+  dom.weekSunday.classList.toggle("active", weekStart === 0);
+  dom.weekMonday.classList.toggle("active", weekStart === 1);
+  dom.appModal.style.display = "flex";
+}
+
+function closeAppModal() {
+  dom.appModal.style.display = "none";
+}
+
 // ========== 日历渲染 ==========
 function renderCalendar() {
   if (!dom?.calendarGrid) return;
@@ -273,7 +322,7 @@ function renderCalendar() {
   const firstDay = new Date(currentYear, currentMonth, 1);
   const lastDay = new Date(currentYear, currentMonth + 1, 0);
   const prevLastDay = new Date(currentYear, currentMonth, 0);
-  const startWeek = firstDay.getDay();
+  const startWeek = (firstDay.getDay() - weekStart + 7) % 7;
 
   for (let i = startWeek; i > 0; i--) {
     const d = prevLastDay.getDate() - i + 1;
@@ -371,6 +420,7 @@ function goToday() {
 function cycleTheme() {
   themeIndex = (themeIndex + 1) % THEMES.length;
   applyTheme();
+  dom.themeBtn.innerText = THEMES[themeIndex].name;
   try {
     utools.dbStorage.setItem(THEME_KEY, themeIndex);
   } catch (err) {
@@ -381,6 +431,10 @@ function cycleTheme() {
 function onKeyDown(event) {
   if (dom.citySelector && dom.citySelector.classList.contains("open")) {
     if (event.key === "Escape") closeCitySelector();
+    return;
+  }
+  if (dom.appModal && dom.appModal.style.display === "flex") {
+    if (event.key === "Escape") closeAppModal();
     return;
   }
   const tag = document.activeElement?.tagName;
@@ -416,7 +470,7 @@ function onKeyDown(event) {
 // ========== 日期详情 ==========
 function renderDetail() {
   const info = getSelectedInfo();
-  const juJinStr = info.juJin === 0 ? "今天" : `${Math.abs(info.juJin)}天${info.juJin > 0 ? "后" : "前"}`;
+  const juJinStr = `${Math.abs(info.juJin)}天${info.juJin > 0 ? "后" : "前"}`;
   const lunar = info.lunar || {};
   dom.dateDetail.innerHTML = `
     <div class="detail-title">${info.month}月${info.day}日 <span>${info.weekStr}</span></div>
@@ -426,7 +480,7 @@ function renderDetail() {
       ${info.festival ? `<span class="chip chip-festival">${escapeHtml(info.festival)}</span>` : ""}
       ${lunar.Term ? `<span class="chip chip-term">${escapeHtml(lunar.Term)}</span>` : ""}
       <span class="chip">${info.astro}</span>
-      <span class="chip">距今天 ${juJinStr}</span>
+      <span class="chip">${info.juJin === 0 ? "今天" : `距今天 ${juJinStr}`}</span>
       <span class="chip">今年第${info.yearNumDay}天</span>
       <span class="chip">第${info.yearNumWeek}周</span>
     </div>
@@ -450,7 +504,7 @@ function renderTodoList() {
     itemEl.innerHTML = `
       <div class="todo-info">
         <h4>${escapeHtml(item.title)}</h4>
-        <div class="todo-time">${escapeHtml(item.time || "无时间")} | ${escapeHtml(item.desc || "无备注")}</div>
+        <div class="todo-time">${escapeHtml(item.time || "无时间")} | ${escapeHtml(item.desc || "无备注")}${item.remind ? " · 已设提醒" : ""}</div>
       </div>
       <div class="todo-operate">
         <button data-id="${escapeHtml(item.id)}" class="edit">编辑</button>
@@ -475,6 +529,7 @@ function openAddModal() {
   dom.todoDate.value = selectDay;
   dom.todoTime.value = "09:00";
   dom.todoDesc.value = "";
+  dom.todoRemind.value = "";
   dom.modal.style.display = "flex";
 }
 
@@ -487,11 +542,44 @@ function openEditModal(id) {
   dom.todoDate.value = todo.date;
   dom.todoTime.value = todo.time || "";
   dom.todoDesc.value = todo.desc || "";
+  dom.todoRemind.value = todo.remind || "";
   dom.modal.style.display = "flex";
 }
 
 function closeModal() {
   dom.modal.style.display = "none";
+}
+
+function reminderCode(id) {
+  return `todo-${id}`;
+}
+
+function syncTodoReminder(todo) {
+  const code = reminderCode(todo.id);
+  try {
+    utools.removeSchedule(code);
+  } catch (err) {
+    console.log("移除旧提醒：", err.message);
+  }
+  if (!todo.remind || !todo.date) return;
+
+  const base = new Date(`${todo.date}T${todo.time || "09:00"}:00`).getTime();
+  if (!Number.isFinite(base)) return;
+  const trigger = base - (REMIND_OFFSETS[todo.remind] || 0);
+  if (trigger <= Date.now()) return;
+
+  try {
+    const request = utools.requestSchedule({
+      code,
+      label: `提醒：${todo.title}`,
+      trigger
+    });
+    if (request && typeof request.catch === "function") {
+      request.catch((err) => console.error("创建提醒失败：", err));
+    }
+  } catch (err) {
+    console.error("创建提醒失败：", err);
+  }
 }
 
 function saveTodo() {
@@ -504,7 +592,8 @@ function saveTodo() {
     title,
     date: dom.todoDate.value,
     time: dom.todoTime.value,
-    desc: dom.todoDesc.value.trim()
+    desc: dom.todoDesc.value.trim(),
+    remind: dom.todoRemind.value
   };
 
   if (id) {
@@ -514,6 +603,7 @@ function saveTodo() {
     todoData.push(todoObj);
   }
   saveTodos();
+  syncTodoReminder(todoObj);
   selectDay = todoObj.date;
   const [y, m] = todoObj.date.split("-").map(Number);
   currentYear = y;
@@ -523,6 +613,11 @@ function saveTodo() {
 }
 
 function delTodo(id) {
+  try {
+    utools.removeSchedule(reminderCode(id));
+  } catch (err) {
+    console.log("移除提醒：", err.message);
+  }
   todoData = todoData.filter((t) => t.id !== id);
   saveTodos();
   renderCalendar();
@@ -657,9 +752,19 @@ async function getWeather() {
   }
 }
 
+function weatherIconClass(text) {
+  const value = String(text || "");
+  if (/雪|冰雹/.test(value)) return "icon-snow";
+  if (/雨/.test(value)) return "icon-rain";
+  if (/雾|霾|沙尘/.test(value)) return "icon-haze";
+  if (/多云|阴/.test(value)) return "icon-cloudy";
+  return "icon-sunny";
+}
+
 function renderWeatherUI(city, now) {
   dom.cityName.innerText = city;
   dom.weatherTemp.innerText = `${now.temp}°C`;
   dom.weatherType.innerText = now.text;
   dom.weatherWind.innerText = `${now.windDir}${now.windScale}级 | 湿度${now.humidity}%`;
+  dom.weatherVisual.setAttribute("class", `weather-visual ${weatherIconClass(now.text)}`);
 }

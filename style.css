@@ -67,7 +67,8 @@ body {
   gap: 10px;
 }
 
-.theme-btn {
+.theme-btn,
+.help-btn {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
@@ -78,7 +79,8 @@ body {
   white-space: nowrap;
 }
 
-.theme-btn:hover {
+.theme-btn:hover,
+.help-btn:hover {
   color: var(--main-color);
   border-color: var(--main-color);
 }
@@ -173,8 +175,26 @@ body.utools-dark #step-plus {
 }
 
 .calendar-day.today {
+  background: var(--main-color-soft);
+  color: var(--main-color);
+  outline: 2px solid var(--main-color);
+  outline-offset: -2px;
+}
+
+.calendar-day.today.active {
   background: var(--main-color);
   color: #fff;
+}
+
+.calendar-day.today.active::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
 }
 
 .day-top {
@@ -193,9 +213,14 @@ body.utools-dark #step-plus {
   color: var(--main-color);
 }
 
-.calendar-day.today .day-num,
-.calendar-day.today .day-label {
+.calendar-day.today.active .day-num,
+.calendar-day.today.active .day-label {
   color: #fff;
+}
+
+.calendar-day.today:not(.active) .day-num,
+.calendar-day.today:not(.active) .day-label {
+  color: var(--main-color);
 }
 
 .day-badge {
@@ -253,12 +278,12 @@ body.utools-dark #step-plus {
   min-width: 0;
   background: var(--main-color);
   color: #fff;
-  padding: 40px 32px 28px;
+  padding: 32px 32px 18px;
   overflow: hidden;
 }
 
 .clock {
-  font-size: 52px;
+  font-size: 46px;
   font-weight: 300;
   letter-spacing: 2px;
   line-height: 1;
@@ -266,7 +291,7 @@ body.utools-dark #step-plus {
 }
 
 .weather-card {
-  margin: 36px 0 28px;
+  margin: 24px 0 18px;
 }
 
 .weather-main {
@@ -279,8 +304,18 @@ body.utools-dark #step-plus {
   width: 86px;
   height: 86px;
   flex-shrink: 0;
-  border-radius: 50%;
-  background: #ffd400;
+}
+
+.weather-visual g {
+  display: none;
+}
+
+.weather-visual.icon-sunny .icon-sunny,
+.weather-visual.icon-cloudy .icon-cloudy,
+.weather-visual.icon-rain .icon-rain,
+.weather-visual.icon-snow .icon-snow,
+.weather-visual.icon-haze .icon-haze {
+  display: inline;
 }
 
 .weather-info #weather-type {
@@ -414,8 +449,8 @@ body.utools-dark #step-plus {
   background: #fff;
   color: #2c2c2e;
   border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 24px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
 }
 
 .detail-title {
@@ -500,10 +535,16 @@ body.utools-dark #step-plus {
 
 .todo-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding-bottom: 6px;
 }
 
 .todo-list::-webkit-scrollbar {
+  width: 0;
+}
+
+.todo-list:hover::-webkit-scrollbar {
   width: 4px;
 }
 
@@ -514,7 +555,7 @@ body.utools-dark #step-plus {
 
 .empty-tip {
   text-align: center;
-  padding: 32px 0;
+  padding: 18px 0;
   color: rgba(255, 255, 255, 0.65);
   font-size: 13px;
 }
@@ -596,13 +637,63 @@ body.utools-dark #step-plus {
   margin-bottom: 12px;
 }
 
+.segment {
+  display: flex;
+  gap: 8px;
+}
+
+.segment button {
+  flex: 1;
+  padding: 8px 0;
+  border: 1px solid #dcdce2;
+  border-radius: 8px;
+  background: #fff;
+  color: #666;
+  cursor: pointer;
+}
+
+.segment button.active {
+  background: var(--main-color);
+  border-color: var(--main-color);
+  color: #fff;
+}
+
+.shortcut-list {
+  margin: 4px 0 14px;
+}
+
+.shortcut-list div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  font-size: 13px;
+  color: #555;
+}
+
+.shortcut-list kbd {
+  min-width: 24px;
+  text-align: center;
+  padding: 2px 6px;
+  border: 1px solid #dcdce2;
+  border-radius: 5px;
+  background: #f7f7f9;
+  font-family: inherit;
+  font-size: 11px;
+  color: #444;
+}
+
+.shortcut-list span {
+  margin-left: 6px;
+}
+
 label {
   display: block;
   margin-bottom: 6px;
   font-size: 14px;
 }
 
-input, textarea {
+input, textarea, select {
   width: 100%;
   border: 1px solid #dcdce2;
   border-radius: 8px;
