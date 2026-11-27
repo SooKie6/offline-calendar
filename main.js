@@ -4,11 +4,15 @@ utools.onPluginEnter(() => {
   if (appInited) renderCalendar();
 });
 
-utools.onScheduleTrigger(({ code }) => {
-  if (!code.startsWith("todo-")) return;
-  const todo = todoData.find((item) => item.id === code.slice(5));
-  utools.showNotification(todo ? `${todo.title} 要开始啦` : "日程提醒");
-});
+if (typeof utools.onScheduleTrigger === "function") {
+  utools.onScheduleTrigger(({ code }) => {
+    if (!code.startsWith("todo-")) return;
+    const todo = todoData.find((item) => item.id === code.slice(5));
+    if (typeof utools.showNotification === "function") {
+      utools.showNotification(todo ? `${todo.title} 要开始啦` : "日程提醒");
+    }
+  });
+}
 
 const Lunar = window.LunarCalendar;
 const CD = window.CalendarData;
@@ -556,12 +560,14 @@ function reminderCode(id) {
 
 function syncTodoReminder(todo) {
   const code = reminderCode(todo.id);
-  try {
-    utools.removeSchedule(code);
-  } catch (err) {
-    console.log("移除旧提醒：", err.message);
+  if (typeof utools.removeSchedule === "function") {
+    try {
+      utools.removeSchedule(code);
+    } catch (err) {
+      console.log("移除旧提醒：", err.message);
+    }
   }
-  if (!todo.remind || !todo.date) return;
+  if (!todo.remind || !todo.date || typeof utools.requestSchedule !== "function") return;
 
   const base = new Date(`${todo.date}T${todo.time || "09:00"}:00`).getTime();
   if (!Number.isFinite(base)) return;
@@ -613,10 +619,12 @@ function saveTodo() {
 }
 
 function delTodo(id) {
-  try {
-    utools.removeSchedule(reminderCode(id));
-  } catch (err) {
-    console.log("移除提醒：", err.message);
+  if (typeof utools.removeSchedule === "function") {
+    try {
+      utools.removeSchedule(reminderCode(id));
+    } catch (err) {
+      console.log("移除提醒：", err.message);
+    }
   }
   todoData = todoData.filter((t) => t.id !== id);
   saveTodos();
