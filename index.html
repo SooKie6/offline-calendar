@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日历待办</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container">
+  <div class="left-panel">
+    <div class="header-bar">
+      <h2 id="ym-title">2026 年 11 月</h2>
+      <div class="header-actions">
+        <button class="theme-btn" id="theme-btn" title="切换主题">主题</button>
+        <div class="year-month-control">
+          <button id="step-minus" title="上一个">−</button>
+          <button id="unit-year" class="unit">年</button>
+          <button id="unit-month" class="unit active">月</button>
+          <button id="step-plus" title="下一个">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="week-header">
+      <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+    </div>
+    <div class="calendar-grid" id="calendar-grid"></div>
+    <button class="today-link" id="today-btn">回到今天</button>
+  </div>
+
+  <div class="right-panel">
+    <div class="clock" id="clock">--:--</div>
+
+    <div class="weather-card">
+      <div class="weather-main">
+        <div class="weather-visual"></div>
+        <div class="weather-info">
+          <div id="weather-type">天气</div>
+          <div class="weather-temp" id="weather-temp">--°C</div>
+          <div id="weather-wind">未配置天气接口</div>
+        </div>
+      </div>
+      <div class="weather-top">
+        <button class="city-select-btn" id="city-select-btn" title="选择城市">
+          <span id="city-name">北京</span><span class="city-caret">⌃</span>
+        </button>
+        <div class="weather-actions">
+          <button id="weather-setting" title="天气设置">设置</button>
+          <button id="refresh-weather" title="刷新天气">↻</button>
+        </div>
+      </div>
+      <div class="city-selector" id="city-selector">
+        <input type="text" id="city-search" placeholder="搜索城市或拼音，如 beijing">
+        <div class="city-list" id="city-list"></div>
+      </div>
+    </div>
+
+    <div class="date-detail" id="date-detail"></div>
+
+    <div class="todo-header">
+      <h3>日程待办 <span id="select-date"></span></h3>
+      <button class="add-btn" id="add-todo">+ 新建</button>
+    </div>
+    <div class="todo-list" id="todo-list"></div>
+  </div>
+</div>
+
+<div class="modal" id="todo-modal">
+  <div class="modal-box">
+    <h3 id="modal-title">新建日程</h3>
+    <input type="hidden" id="todo-id">
+    <div class="form-item">
+      <label>标题</label>
+      <input type="text" id="todo-title" placeholder="输入日程标题">
+    </div>
+    <div class="form-row">
+      <div class="form-item">
+        <label>日期</label>
+        <input type="date" id="todo-date">
+      </div>
+      <div class="form-item">
+        <label>时间</label>
+        <input type="time" id="todo-time">
+      </div>
+    </div>
+    <div class="form-item">
+      <label>备注</label>
+      <textarea id="todo-desc" rows="3" placeholder="备注信息"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="cancel" id="modal-cancel">取消</button>
+      <button class="save" id="modal-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="weather-modal">
+  <div class="modal-box">
+    <h3>天气接口设置（可选）</h3>
+    <div class="form-item">
+      <label>API Host</label>
+      <input type="text" id="weather-host" placeholder="例如 abc123.qweatherapi.com">
+    </div>
+    <div class="form-item">
+      <label>API Key</label>
+      <input type="text" id="weather-key" placeholder="和风天气 API Key">
+    </div>
+    <div class="form-tip">不填写则完全不联网，日历、农历、节日、待办、城市列表全部本地运行。<br>填写后天气功能会把所选城市名发给和风天气做地点解析并获取天气；日程数据只保存在本机。<br>和风公共域名已停用，Host 请在控制台「设置」中查看。</div>
+    <div class="modal-btns">
+      <button class="cancel" id="weather-cancel">取消</button>
+      <button class="save" id="weather-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="lunar.js"></script>
+<script src="calendar-data.js"></script>
+<script src="city-data.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,665 @@
+// uTools 8 插件入口
+utools.onPluginEnter(() => {
+  todoData = loadTodos();
+  if (appInited) renderCalendar();
+});
+
+const Lunar = window.LunarCalendar;
+const CD = window.CalendarData;
+const CityData = window.CityData || [];
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TODO_KEY = "calendar/todos";
+const THEME_KEY = "calendar/theme";
+const WEATHER_HOST_KEY = "calendar/qweatherHost";
+const WEATHER_KEY_KEY = "calendar/qweatherKey";
+const CITY_KEY = "calendar/city";
+const DEFAULT_WEATHER_KEY = "";
+const DEFAULT_CITY = {
+  adCode: "110000",
+  countyName: "北京市",
+  cityCode: "010",
+  cityName: "北京",
+  cityPy: ["beijing"],
+  countyPy: ["beijingshi"]
+};
+
+const THEMES = [
+  { name: "韵紫", color: "#6d2f7d" },
+  { name: "海蓝", color: "#3b82f6" },
+  { name: "青碧", color: "#0d9488" },
+  { name: "暖橙", color: "#ea580c" },
+  { name: "玫红", color: "#e11d48" }
+];
+
+let stepUnit = "month";
+let currentYear = new Date().getFullYear();
+let currentMonth = new Date().getMonth();
+let selectDay = "";
+let todoData = loadTodos();
+let themeIndex = loadTheme();
+let appInited = false;
+let dom = null;
+let weatherCache = { city: "", data: null, expire: 0 };
+
+function loadTodos() {
+  try {
+    return utools.dbStorage.getItem(TODO_KEY) || [];
+  } catch (err) {
+    console.error("读取日程失败：", err);
+    return [];
+  }
+}
+
+function saveTodos() {
+  try {
+    utools.dbStorage.setItem(TODO_KEY, todoData);
+  } catch (err) {
+    console.error("保存日程失败：", err);
+  }
+}
+
+function loadTheme() {
+  try {
+    const n = Number(utools.dbStorage.getItem(THEME_KEY));
+    return Number.isInteger(n) && n >= 0 && n < THEMES.length ? n : 0;
+  } catch (err) {
+    return 0;
+  }
+}
+
+function getStorage(key, fallback) {
+  try {
+    const value = utools.dbStorage.getItem(key);
+    return value == null ? fallback : value;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function setStorage(key, value) {
+  try {
+    utools.dbStorage.setItem(key, value);
+  } catch (err) {
+    console.error("保存设置失败：", err);
+  }
+}
+
+let weatherHost = getStorage(WEATHER_HOST_KEY, "");
+let weatherKey = getStorage(WEATHER_KEY_KEY, DEFAULT_WEATHER_KEY);
+let selectedCity = getStorage(CITY_KEY, DEFAULT_CITY);
+let cityLocationCache = {};
+
+function applyTheme() {
+  document.documentElement.style.setProperty("--main-color", THEMES[themeIndex].color);
+  document.documentElement.style.setProperty("--main-color-soft", THEMES[themeIndex].color + "22");
+}
+
+function escapeHtml(str) {
+  return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[ch]);
+}
+
+function formatDate(year, monthIndex, day) {
+  return `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function parseDateKey(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+// ========== 参考 lion1ou/calendar 的日期信息计算 ==========
+function getAstro(month, day) {
+  const s = "魔羯水瓶双鱼白羊金牛双子巨蟹狮子处女天秤天蝎射手魔羯";
+  const arr = [20, 19, 21, 21, 21, 22, 23, 23, 23, 23, 22, 22];
+  return `${s.split("").splice(month * 2 - (day < arr[month - 1] ? 2 : 0), 2).join("")}座`;
+}
+
+function getFestival(month, day, weekMonthIndex, week) {
+  const names = [];
+  const fixed = CD.FESTIVAL_LIST.find((i) => i.day === `${month}-${day}`);
+  if (fixed) names.push(fixed.name);
+  const weekFestival = CD.FESTIVAL_WEEK_LIST.find(
+    (i) => i.month === month && i.week === week && weekMonthIndex === i.weekOfMonth
+  );
+  if (weekFestival) names.push(weekFestival.name);
+  return names.join("/");
+}
+
+function getDateInfo(year, month, day) {
+  const lunar = Lunar.solar2lunar(year, month, day) || {};
+  const rawDate = `${year}-${month}-${day}`;
+  const dateKey = formatDate(year, month - 1, day);
+  const date = new Date(year, month - 1, day);
+  const week = date.getDay();
+  const weekMonthIndex = Math.ceil(day / 7);
+  const festival = getFestival(month, day, weekMonthIndex, week);
+  const isHoliday = CD.HOLIDAY_LIST.includes(rawDate);
+  const isWorkDay = CD.WORKDAY_LIST.includes(rawDate);
+  const isWeekend = week === 0 || week === 6;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const juJin = Math.round((date - today) / DAY_MS);
+  const yearNumDay = Math.floor((date - new Date(year, 0, 1)) / DAY_MS) + 1;
+
+  const label = festival || lunar.lunarFestival || lunar.Term ||
+    (lunar.IDayCn === "初一" ? lunar.IMonthCn : lunar.IDayCn) || "";
+  const badge = isHoliday ? "休" : isWorkDay ? "班" : "";
+
+  return {
+    year, month, day, week, dateKey, rawDate, lunar, festival,
+    isHoliday, isWorkDay, isWeekend, isToday: juJin === 0,
+    weekStr: `周${CD.WEEK_NAME_MAP[week].label}`,
+    astro: getAstro(month, day), juJin, yearNumDay,
+    yearNumWeek: Math.ceil(yearNumDay / 7),
+    monthNumWeek: weekMonthIndex,
+    label, badge
+  };
+}
+
+function getSelectedInfo() {
+  const [y, m, d] = selectDay.split("-").map(Number);
+  return getDateInfo(y, m, d);
+}
+
+// ========== 初始化 ==========
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initApp);
+} else {
+  initApp();
+}
+
+function initApp() {
+  if (appInited) return;
+  appInited = true;
+
+  dom = {
+    ymTitle: document.getElementById("ym-title"),
+    calendarGrid: document.getElementById("calendar-grid"),
+    stepMinus: document.getElementById("step-minus"),
+    stepPlus: document.getElementById("step-plus"),
+    unitYear: document.getElementById("unit-year"),
+    unitMonth: document.getElementById("unit-month"),
+    clock: document.getElementById("clock"),
+    todayBtn: document.getElementById("today-btn"),
+    themeBtn: document.getElementById("theme-btn"),
+    dateDetail: document.getElementById("date-detail"),
+    selectDateText: document.getElementById("select-date"),
+    todoList: document.getElementById("todo-list"),
+    addTodoBtn: document.getElementById("add-todo"),
+    modal: document.getElementById("todo-modal"),
+    modalTitle: document.getElementById("modal-title"),
+    todoId: document.getElementById("todo-id"),
+    todoTitle: document.getElementById("todo-title"),
+    todoDate: document.getElementById("todo-date"),
+    todoTime: document.getElementById("todo-time"),
+    todoDesc: document.getElementById("todo-desc"),
+    modalCancel: document.getElementById("modal-cancel"),
+    modalSave: document.getElementById("modal-save"),
+    cityName: document.getElementById("city-name"),
+    weatherTemp: document.getElementById("weather-temp"),
+    weatherType: document.getElementById("weather-type"),
+    weatherWind: document.getElementById("weather-wind"),
+    refreshWeather: document.getElementById("refresh-weather"),
+    weatherSetting: document.getElementById("weather-setting"),
+    citySelectBtn: document.getElementById("city-select-btn"),
+    citySelector: document.getElementById("city-selector"),
+    citySearch: document.getElementById("city-search"),
+    cityList: document.getElementById("city-list"),
+    weatherModal: document.getElementById("weather-modal"),
+    weatherHost: document.getElementById("weather-host"),
+    weatherKey: document.getElementById("weather-key"),
+    weatherCancel: document.getElementById("weather-cancel"),
+    weatherSave: document.getElementById("weather-save")
+  };
+
+  applyTheme();
+  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const applyDark = (dark) => document.body.classList.toggle("utools-dark", dark);
+  applyDark(typeof utools !== "undefined" && utools.isDarkColors ? utools.isDarkColors() : mediaQuery.matches);
+  mediaQuery.addEventListener("change", (event) => applyDark(event.matches));
+
+  dom.stepMinus.onclick = () => stepBy(-1);
+  dom.stepPlus.onclick = () => stepBy(1);
+  dom.unitYear.onclick = () => setStepUnit("year");
+  dom.unitMonth.onclick = () => setStepUnit("month");
+  dom.todayBtn.onclick = goToday;
+  dom.themeBtn.onclick = cycleTheme;
+  dom.addTodoBtn.onclick = openAddModal;
+  dom.modalCancel.onclick = closeModal;
+  dom.modalSave.onclick = saveTodo;
+  dom.refreshWeather.onclick = getWeather;
+  dom.weatherSetting.onclick = openWeatherSetting;
+  dom.weatherCancel.onclick = closeWeatherSetting;
+  dom.weatherSave.onclick = saveWeatherSetting;
+  dom.citySelectBtn.onclick = toggleCitySelector;
+  dom.citySearch.oninput = () => renderCityList(dom.citySearch.value);
+  dom.cityList.onclick = onCityListClick;
+  document.addEventListener("click", onDocumentClick);
+  document.addEventListener("keydown", onKeyDown);
+
+  dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
+  setStepUnit(stepUnit);
+  updateClock();
+  setInterval(updateClock, 1000);
+  goToday();
+  setTimeout(getWeather, 200);
+}
+
+function setStepUnit(unit) {
+  stepUnit = unit;
+  dom.unitYear.classList.toggle("active", unit === "year");
+  dom.unitMonth.classList.toggle("active", unit === "month");
+}
+
+function stepBy(direction) {
+  if (stepUnit === "year") changeYear(direction);
+  else changeMonth(direction);
+}
+
+function updateClock() {
+  const now = new Date();
+  dom.clock.innerText = now.toTimeString().slice(0, 5);
+}
+
+// ========== 日历渲染 ==========
+function renderCalendar() {
+  if (!dom?.calendarGrid) return;
+  dom.ymTitle.innerText = `${currentYear} 年 ${currentMonth + 1} 月`;
+  dom.calendarGrid.innerHTML = "";
+
+  const firstDay = new Date(currentYear, currentMonth, 1);
+  const lastDay = new Date(currentYear, currentMonth + 1, 0);
+  const prevLastDay = new Date(currentYear, currentMonth, 0);
+  const startWeek = firstDay.getDay();
+
+  for (let i = startWeek; i > 0; i--) {
+    const d = prevLastDay.getDate() - i + 1;
+    const pm = currentMonth === 0 ? 11 : currentMonth - 1;
+    const py = currentMonth === 0 ? currentYear - 1 : currentYear;
+    createDayEl(getDateInfo(py, pm + 1, d), true);
+  }
+
+  for (let i = 1; i <= lastDay.getDate(); i++) {
+    createDayEl(getDateInfo(currentYear, currentMonth + 1, i), false);
+  }
+
+  let totalRender = startWeek + lastDay.getDate();
+  let nextDay = 1;
+  while (totalRender + nextDay <= 42) {
+    const nm = currentMonth === 11 ? 0 : currentMonth + 1;
+    const ny = currentMonth === 11 ? currentYear + 1 : currentYear;
+    createDayEl(getDateInfo(ny, nm + 1, nextDay++), true);
+  }
+
+  renderDetail();
+  renderTodoList();
+}
+
+function createDayEl(info, isOther) {
+  const div = document.createElement("div");
+  const classes = ["calendar-day"];
+  if (isOther) classes.push("other-month");
+  if (info.isToday) classes.push("today");
+  if (info.dateKey === selectDay) classes.push("active");
+  if (info.isHoliday) classes.push("is-holiday");
+  if (info.isWorkDay) classes.push("is-workday");
+  if (info.isWeekend && !isOther) classes.push("is-weekend");
+  div.className = classes.join(" ");
+
+  const hasTodo = todoData.some((item) => item.date === info.dateKey);
+  div.innerHTML = `
+    <div class="day-top">
+      <span class="day-num">${info.day}</span>
+      ${info.badge ? `<span class="day-badge ${info.isWorkDay ? "work" : ""}">${info.badge}</span>` : ""}
+      ${hasTodo ? '<span class="dot"></span>' : ""}
+    </div>
+    <div class="day-label">${escapeHtml(info.label)}</div>
+  `;
+  div.onclick = () => selectDate(info.dateKey, isOther);
+  dom.calendarGrid.appendChild(div);
+}
+
+function selectDate(dateKey, switchMonth) {
+  selectDay = dateKey;
+  if (switchMonth) {
+    const [y, m] = dateKey.split("-").map(Number);
+    currentYear = y;
+    currentMonth = m - 1;
+  }
+  renderCalendar();
+}
+
+function changeMonth(offset) {
+  const [y, m, d] = selectDay.split("-").map(Number);
+  const target = new Date(y, m - 1 + offset, 1);
+  const maxDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  currentYear = target.getFullYear();
+  currentMonth = target.getMonth();
+  selectDay = formatDate(currentYear, currentMonth, Math.min(d, maxDay));
+  renderCalendar();
+}
+
+function changeYear(offset) {
+  const [y, m, d] = selectDay.split("-").map(Number);
+  const targetYear = y + offset;
+  const maxDay = new Date(targetYear, m, 0).getDate();
+  currentYear = targetYear;
+  selectDay = formatDate(targetYear, m - 1, Math.min(d, maxDay));
+  renderCalendar();
+}
+
+function shiftSelectedDays(days) {
+  const date = parseDateKey(selectDay);
+  date.setDate(date.getDate() + days);
+  currentYear = date.getFullYear();
+  currentMonth = date.getMonth();
+  selectDay = formatDate(currentYear, currentMonth, date.getDate());
+  renderCalendar();
+}
+
+function goToday() {
+  const now = new Date();
+  currentYear = now.getFullYear();
+  currentMonth = now.getMonth();
+  selectDay = formatDate(now.getFullYear(), now.getMonth(), now.getDate());
+  renderCalendar();
+}
+
+function cycleTheme() {
+  themeIndex = (themeIndex + 1) % THEMES.length;
+  applyTheme();
+  try {
+    utools.dbStorage.setItem(THEME_KEY, themeIndex);
+  } catch (err) {
+    console.error("保存主题失败：", err);
+  }
+}
+
+function onKeyDown(event) {
+  if (dom.citySelector && dom.citySelector.classList.contains("open")) {
+    if (event.key === "Escape") closeCitySelector();
+    return;
+  }
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+  if (dom.modal && dom.modal.style.display === "flex") {
+    if (event.key === "Escape") closeModal();
+    return;
+  }
+  if (dom.weatherModal && dom.weatherModal.style.display === "flex") {
+    if (event.key === "Escape") closeWeatherSetting();
+    return;
+  }
+
+  const key = event.key;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter", "Escape"].includes(key)) {
+    event.preventDefault();
+  }
+  if (key === "Escape" || key === " " || key === "Enter") return goToday();
+
+  if (event.shiftKey) {
+    if (key === "ArrowLeft") return changeMonth(-1);
+    if (key === "ArrowRight") return changeMonth(1);
+    if (key === "ArrowUp") return changeYear(-1);
+    if (key === "ArrowDown") return changeYear(1);
+  }
+  if (key === "ArrowLeft") return shiftSelectedDays(-1);
+  if (key === "ArrowRight") return shiftSelectedDays(1);
+  if (key === "ArrowUp") return shiftSelectedDays(-7);
+  if (key === "ArrowDown") return shiftSelectedDays(7);
+}
+
+// ========== 日期详情 ==========
+function renderDetail() {
+  const info = getSelectedInfo();
+  const juJinStr = info.juJin === 0 ? "今天" : `${Math.abs(info.juJin)}天${info.juJin > 0 ? "后" : "前"}`;
+  const lunar = info.lunar || {};
+  dom.dateDetail.innerHTML = `
+    <div class="detail-title">${info.month}月${info.day}日 <span>${info.weekStr}</span></div>
+    <div class="detail-lunar">${escapeHtml(lunar.IMonthCn || "")}${escapeHtml(lunar.IDayCn || "")} · ${escapeHtml(lunar.gzYear || "")}年 ${escapeHtml(lunar.Animal || "")}年</div>
+    <div class="detail-chips">
+      ${info.badge ? `<span class="chip chip-badge">${info.badge}</span>` : ""}
+      ${info.festival ? `<span class="chip chip-festival">${escapeHtml(info.festival)}</span>` : ""}
+      ${lunar.Term ? `<span class="chip chip-term">${escapeHtml(lunar.Term)}</span>` : ""}
+      <span class="chip">${info.astro}</span>
+      <span class="chip">距今天 ${juJinStr}</span>
+      <span class="chip">今年第${info.yearNumDay}天</span>
+      <span class="chip">第${info.yearNumWeek}周</span>
+    </div>
+  `;
+}
+
+// ========== 待办日程逻辑 ==========
+function renderTodoList() {
+  dom.selectDateText.innerText = `【${selectDay}】`;
+  dom.todoList.innerHTML = "";
+  const dayTodos = todoData.filter((item) => item.date === selectDay);
+
+  if (dayTodos.length === 0) {
+    dom.todoList.innerHTML = '<div class="empty-tip">当日暂无日程</div>';
+    return;
+  }
+
+  dayTodos.forEach((item) => {
+    const itemEl = document.createElement("div");
+    itemEl.className = "todo-item";
+    itemEl.innerHTML = `
+      <div class="todo-info">
+        <h4>${escapeHtml(item.title)}</h4>
+        <div class="todo-time">${escapeHtml(item.time || "无时间")} | ${escapeHtml(item.desc || "无备注")}</div>
+      </div>
+      <div class="todo-operate">
+        <button data-id="${escapeHtml(item.id)}" class="edit">编辑</button>
+        <button data-id="${escapeHtml(item.id)}" class="del">删除</button>
+      </div>
+    `;
+    dom.todoList.appendChild(itemEl);
+  });
+
+  document.querySelectorAll(".edit").forEach((btn) => {
+    btn.onclick = () => openEditModal(btn.dataset.id);
+  });
+  document.querySelectorAll(".del").forEach((btn) => {
+    btn.onclick = () => delTodo(btn.dataset.id);
+  });
+}
+
+function openAddModal() {
+  dom.modalTitle.innerText = "新建日程";
+  dom.todoId.value = "";
+  dom.todoTitle.value = "";
+  dom.todoDate.value = selectDay;
+  dom.todoTime.value = "09:00";
+  dom.todoDesc.value = "";
+  dom.modal.style.display = "flex";
+}
+
+function openEditModal(id) {
+  const todo = todoData.find((t) => t.id === id);
+  if (!todo) return;
+  dom.modalTitle.innerText = "编辑日程";
+  dom.todoId.value = todo.id;
+  dom.todoTitle.value = todo.title;
+  dom.todoDate.value = todo.date;
+  dom.todoTime.value = todo.time || "";
+  dom.todoDesc.value = todo.desc || "";
+  dom.modal.style.display = "flex";
+}
+
+function closeModal() {
+  dom.modal.style.display = "none";
+}
+
+function saveTodo() {
+  const title = dom.todoTitle.value.trim();
+  if (!title) return alert("请输入日程标题");
+
+  const id = dom.todoId.value;
+  const todoObj = {
+    id: id || Date.now().toString(),
+    title,
+    date: dom.todoDate.value,
+    time: dom.todoTime.value,
+    desc: dom.todoDesc.value.trim()
+  };
+
+  if (id) {
+    const idx = todoData.findIndex((t) => t.id === id);
+    if (idx >= 0) todoData[idx] = todoObj;
+  } else {
+    todoData.push(todoObj);
+  }
+  saveTodos();
+  selectDay = todoObj.date;
+  const [y, m] = todoObj.date.split("-").map(Number);
+  currentYear = y;
+  currentMonth = m - 1;
+  closeModal();
+  renderCalendar();
+}
+
+function delTodo(id) {
+  todoData = todoData.filter((t) => t.id !== id);
+  saveTodos();
+  renderCalendar();
+}
+
+// ========== 天气：通过 preload 的 Node 请求规避跨域 ==========
+async function requestJson(url) {
+  if (window.utoolsApi?.get) {
+    const res = await window.utoolsApi.get(url);
+    return res.data;
+  }
+  const res = await fetch(url);
+  return res.json();
+}
+
+function openWeatherSetting() {
+  dom.weatherHost.value = weatherHost;
+  dom.weatherKey.value = weatherKey;
+  dom.weatherModal.style.display = "flex";
+}
+
+function closeWeatherSetting() {
+  dom.weatherModal.style.display = "none";
+}
+
+function saveWeatherSetting() {
+  weatherHost = dom.weatherHost.value.trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  weatherKey = dom.weatherKey.value.trim() || DEFAULT_WEATHER_KEY;
+  setStorage(WEATHER_HOST_KEY, weatherHost);
+  setStorage(WEATHER_KEY_KEY, weatherKey);
+  weatherCache = { city: "", data: null, expire: 0 };
+  closeWeatherSetting();
+  getWeather();
+}
+
+function toggleCitySelector(event) {
+  event.stopPropagation();
+  const open = dom.citySelector.classList.toggle("open");
+  if (open) {
+    dom.citySearch.value = "";
+    renderCityList("");
+    dom.citySearch.focus();
+  }
+}
+
+function closeCitySelector() {
+  dom.citySelector.classList.remove("open");
+}
+
+function onDocumentClick(event) {
+  if (!dom.citySelector.classList.contains("open")) return;
+  if (dom.citySelector.contains(event.target) || dom.citySelectBtn.contains(event.target)) return;
+  closeCitySelector();
+}
+
+function cityLabel(city) {
+  return city.cityName && city.cityName !== city.countyName
+    ? `${city.cityName} / ${city.countyName}`
+    : city.countyName || city.cityName || "";
+}
+
+function renderCityList(keyword) {
+  const k = String(keyword || "").trim().toLowerCase();
+  const list = k
+    ? CityData.filter((city) =>
+        [city.cityName, city.countyName, ...(city.cityPy || []), ...(city.countyPy || [])]
+          .some((v) => String(v || "").toLowerCase().includes(k))
+      )
+    : CityData;
+  const shown = list.slice(0, 200);
+  dom.cityList.innerHTML = shown.length
+    ? shown.map((city) => `<div class="city-item" data-adcode="${escapeHtml(city.adCode)}">${escapeHtml(cityLabel(city))}</div>`).join("")
+    : '<div class="city-empty">没有匹配城市</div>';
+  dom.cityList.scrollTop = 0;
+}
+
+function onCityListClick(event) {
+  const item = event.target.closest(".city-item");
+  if (!item) return;
+  const city = CityData.find((c) => c.adCode === item.dataset.adcode);
+  if (!city) return;
+  selectedCity = city;
+  setStorage(CITY_KEY, city);
+  dom.cityName.innerText = cityLabel(city);
+  closeCitySelector();
+  weatherCache = { city: "", data: null, expire: 0 };
+  getWeather();
+}
+
+async function resolveCityLocation(city) {
+  if (cityLocationCache[city.adCode]) return cityLocationCache[city.adCode];
+  const name = city.cityName || city.countyName;
+  const url = `https://${weatherHost}/geo/v2/city/lookup?key=${weatherKey}&location=${encodeURIComponent(name)}&number=1`;
+  const data = await requestJson(url);
+  const loc = data.location && data.location[0];
+  if (!loc) return null;
+  cityLocationCache[city.adCode] = { id: loc.id, lat: loc.lat, lon: loc.lon };
+  return cityLocationCache[city.adCode];
+}
+
+async function getWeather() {
+  dom.weatherTemp.innerText = "--°C";
+  dom.weatherType.innerText = "天气";
+  dom.weatherWind.innerText = "未配置天气接口";
+  dom.cityName.innerText = cityLabel(selectedCity);
+
+  const nowTs = Date.now();
+  if (weatherCache.data && weatherCache.expire > nowTs) {
+    renderWeatherUI(weatherCache.city, weatherCache.data);
+    return;
+  }
+  if (!weatherHost || !weatherKey) return;
+
+  try {
+    const loc = await resolveCityLocation(selectedCity);
+    if (!loc) {
+      dom.weatherWind.innerText = "未找到该城市";
+      return;
+    }
+    const url = `https://${weatherHost}/v7/weather/now?key=${weatherKey}&location=${loc.id}`;
+    const weatherJson = await requestJson(url);
+    if (weatherJson.code === "200") {
+      const label = cityLabel(selectedCity);
+      weatherCache = { city: label, data: weatherJson.now, expire: nowTs + 30 * 60 * 1000 };
+      renderWeatherUI(label, weatherJson.now);
+    } else {
+      dom.weatherWind.innerText = weatherJson.error?.detail || "天气接口返回错误";
+    }
+  } catch (err) {
+    console.log("天气网络请求失败：", err);
+    dom.weatherWind.innerText = "天气请求失败，点击刷新重试";
+  }
+}
+
+function renderWeatherUI(city, now) {
+  dom.cityName.innerText = city;
+  dom.weatherTemp.innerText = `${now.temp}°C`;
+  dom.weatherType.innerText = now.text;
+  dom.weatherWind.innerText = `${now.windDir}${now.windScale}级 | 湿度${now.humidity}%`;
+}

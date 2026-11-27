@@ -1,0 +1,19 @@
+{
+  "name": "多功能日历待办",
+  "version": "1.0.0",
+  "description": "公历农历、节气节日、节假日调休、天气与日程待办",
+  "author": "开发者",
+  "logo": "icon.png",
+  "main": "index.html",
+  "preload": "preload.js",
+  "pluginSetting": {
+    "height": 650
+  },
+  "features": [
+    {
+      "code": "calendar",
+      "description": "日历｜农历｜节日｜天气｜待办",
+      "cmds": ["日历", "日程", "待办", "天气"]
+    }
+  ]
+}
