@@ -3,7 +3,7 @@
   --main-color-soft: #6d2f7d18;
   --bg: #ffffff;
   --text: #2c2c2e;
-  --muted: #9a9aa2;
+  --muted: #8f8f98;
   --line: #e8e8ec;
 }
 
@@ -19,6 +19,8 @@ body.utools-dark {
   padding: 0;
   box-sizing: border-box;
   font-family: "Microsoft Yahei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -140,8 +142,9 @@ body.utools-dark #step-plus {
 
 .week-header span {
   text-align: center;
-  color: #b4b4bc;
+  color: #96969f;
   font-size: 14px;
+  font-weight: 500;
   padding: 6px 0;
 }
 
@@ -156,7 +159,7 @@ body.utools-dark #step-plus {
 .calendar-day {
   min-height: 0;
   height: 100%;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
   position: relative;
   display: flex;
@@ -207,6 +210,7 @@ body.utools-dark #step-plus {
   font-size: 17px;
   font-weight: 500;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-day.is-weekend .day-num {
@@ -237,10 +241,11 @@ body.utools-dark #step-plus {
 }
 
 .day-label {
-  margin-top: 5px;
+  margin-top: 4px;
   font-size: 12px;
-  color: #a3a3ab;
+  color: #8b8b95;
   white-space: nowrap;
+  letter-spacing: 0.2px;
 }
 
 .calendar-day.is-holiday .day-label {
@@ -254,6 +259,8 @@ body.utools-dark #step-plus {
 .dot {
   position: absolute;
   bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 5px;
   height: 5px;
   border-radius: 50%;
@@ -288,6 +295,7 @@ body.utools-dark #step-plus {
   letter-spacing: 2px;
   line-height: 1;
   color: rgba(255, 255, 255, 0.95);
+  font-variant-numeric: tabular-nums;
 }
 
 .weather-card {
@@ -297,12 +305,12 @@ body.utools-dark #step-plus {
 .weather-main {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 
 .weather-visual {
-  width: 86px;
-  height: 86px;
+  width: 78px;
+  height: 78px;
   flex-shrink: 0;
 }
 
@@ -319,18 +327,22 @@ body.utools-dark #step-plus {
 }
 
 .weather-info #weather-type {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.85);
-  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.88);
+  margin-bottom: 3px;
 }
 
 .weather-temp {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 500;
+  line-height: 1.1;
 }
 
 .weather-info #weather-wind {
+  max-width: 230px;
   font-size: 12px;
+  line-height: 1.45;
   color: rgba(255, 255, 255, 0.75);
   margin-top: 4px;
 }
@@ -339,8 +351,8 @@ body.utools-dark #step-plus {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 14px;
-  font-size: 13px;
+  margin-top: 12px;
+  font-size: 12px;
   color: rgba(255, 255, 255, 0.85);
 }
 
@@ -448,9 +460,10 @@ body.utools-dark #step-plus {
 .date-detail {
   background: #fff;
   color: #2c2c2e;
-  border-radius: 12px;
-  padding: 12px 14px;
-  margin-bottom: 16px;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 .detail-title {
@@ -474,16 +487,16 @@ body.utools-dark #step-plus {
 .detail-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 7px;
+  margin-top: 12px;
 }
 
 .chip {
-  font-size: 11px;
-  padding: 3px 7px;
+  font-size: 11.5px;
+  padding: 4px 8px;
   border-radius: 6px;
-  background: #f1f1f4;
-  color: #75757d;
+  background: #f3f3f6;
+  color: #6f6f78;
 }
 
 .chip-badge {
@@ -506,7 +519,7 @@ body.utools-dark #step-plus {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .todo-header h3 {
@@ -522,10 +535,10 @@ body.utools-dark #step-plus {
 }
 
 .add-btn {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
   color: #fff;
   border: none;
-  padding: 6px 11px;
+  padding: 7px 13px;
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
@@ -555,8 +568,8 @@ body.utools-dark #step-plus {
 
 .empty-tip {
   text-align: center;
-  padding: 18px 0;
-  color: rgba(255, 255, 255, 0.65);
+  padding: 22px 0;
+  color: rgba(255, 255, 255, 0.72);
   font-size: 13px;
 }
 

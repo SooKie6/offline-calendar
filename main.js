@@ -843,7 +843,7 @@ async function getWeather() {
     }
   } catch (err) {
     console.log("天气网络请求失败：", err);
-    dom.weatherWind.innerText = "天气请求失败，点击刷新重试";
+    dom.weatherWind.innerText = "天气请求失败，点此重试";
   }
 }
 
