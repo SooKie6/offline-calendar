@@ -1,4 +1,3 @@
-// 城市行政区划与拼音数据来自 https://github.com/lion1ou/calendar (MIT)
 window.CityDataPart1 = [
   {
     adCode: '110000',

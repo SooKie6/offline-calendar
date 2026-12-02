@@ -1,16 +1,50 @@
-// uTools 天气请求桥接：仅允许和风天气相关域名与固定路径，强制 https
-const https = require('node:https');
-const zlib = require('node:zlib');
-const net = require('node:net');
+// uTools 天气请求桥接：仅允许 Open-Meteo 免费天气接口的固定域名与路径，强制 https
+// 兼容旧版 Electron / Node：模块用裸名加载，请求只用最基础的 options 对象写法
+function loadModule(name) {
+  try {
+    return require('node:' + name);
+  } catch (err) {
+    return require(name);
+  }
+}
+
+const https = loadModule('https');
+const zlib = loadModule('zlib');
+const net = loadModule('net');
 
 const TIMEOUT_MS = 8000;
 const MAX_BYTES = 1024 * 1024;
-const ALLOWED_PATHS = new Set(['/geo/v2/city/lookup', '/v7/weather/now']);
-const allowedHosts = new Set([
-  'devapi.qweather.com',
-  'api.qweather.com',
-  'geoapi.qweather.com'
-]);
+const ALLOWED_PATHS = ['/v1/search', '/v1/forecast'];
+const ALLOWED_HOSTS = ['geocoding-api.open-meteo.com', 'api.open-meteo.com'];
+
+// Node 的英文报错一律翻译成中文，界面上不出现英文
+const NETWORK_TEXT = {
+  ENOTFOUND: '无法解析天气服务域名，请检查网络',
+  EAI_AGAIN: '域名解析暂时失败，请稍后重试',
+  ECONNREFUSED: '无法连接天气服务，可能被防火墙拦截',
+  ETIMEDOUT: '天气服务连接超时，网络可能受限或需要代理',
+  ECONNRESET: '连接被中断，可能被网关或代理拦截',
+  EPIPE: '连接被中断，可能被网关或代理拦截',
+  EHOSTUNREACH: '无法访问天气服务',
+  ENETUNREACH: '网络不可达，请检查网络连接',
+  ERR_TLS_CERT_ALTNAME_INVALID: '天气服务证书与域名不匹配',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'HTTPS 证书校验失败，通常是代理拦截所致',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'HTTPS 证书校验失败，通常是代理拦截所致',
+  SELF_SIGNED_CERT_IN_CHAIN: 'HTTPS 证书校验失败，通常是代理拦截所致',
+  CERT_HAS_EXPIRED: '天气服务证书已过期'
+};
+
+function describeError(err) {
+  const code = String((err && err.code) || '');
+  if (NETWORK_TEXT[code]) return NETWORK_TEXT[code];
+  const msg = String((err && err.message) || err || '');
+  if (/certificate|self[-_ ]?signed|unable to verify|ssl|tls/i.test(msg)) {
+    return 'HTTPS 证书校验失败，通常是代理拦截所致';
+  }
+  if (/proxy/i.test(msg)) return '网络代理导致请求失败';
+  if (/[一-龥]/.test(msg)) return msg;
+  return '天气服务请求失败' + (code ? '（' + code + '）' : '');
+}
 
 function normalizeHost(host) {
   if (typeof host !== 'string') return '';
@@ -23,97 +57,122 @@ function normalizeHost(host) {
   return value;
 }
 
-function setWeatherHost(host) {
-  const normalized = normalizeHost(host);
-  if (!normalized) throw new Error('API Host 格式不合法');
-  allowedHosts.add(normalized);
-  return normalized;
-}
-
 function decodeBody(buffer, encoding) {
   const enc = String(encoding || '').toLowerCase();
-  if (enc.includes('gzip')) return zlib.gunzipSync(buffer);
-  if (enc.includes('deflate')) return zlib.inflateSync(buffer);
-  if (enc.includes('br')) return zlib.brotliDecompressSync(buffer);
+  if (enc.indexOf('gzip') >= 0) return zlib.gunzipSync(buffer);
+  if (enc.indexOf('deflate') >= 0) return zlib.inflateSync(buffer);
+  if (enc.indexOf('br') >= 0 && typeof zlib.brotliDecompressSync === 'function') {
+    return zlib.brotliDecompressSync(buffer);
+  }
   return buffer;
 }
 
-function qweatherGet(host, path, params) {
+function buildQuery(params) {
+  const pairs = [];
+  Object.keys(params || {}).forEach(function (key) {
+    const value = params[key];
+    if (value === undefined || value === null || value === '') return;
+    pairs.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(value)));
+  });
+  return pairs.join('&');
+}
+
+function weatherGet(host, path, params) {
   const normalizedHost = normalizeHost(host);
-  return new Promise((resolve, reject) => {
-    if (!normalizedHost || !allowedHosts.has(normalizedHost)) {
-      reject(new Error('未授权的 API Host'));
+  return new Promise(function (resolve, reject) {
+    if (!normalizedHost || ALLOWED_HOSTS.indexOf(normalizedHost) < 0) {
+      reject(new Error('天气服务域名不在白名单内'));
       return;
     }
-    if (!ALLOWED_PATHS.has(path)) {
-      reject(new Error('不允许的请求路径'));
+    if (ALLOWED_PATHS.indexOf(path) < 0) {
+      reject(new Error('天气服务请求路径不允许'));
       return;
     }
 
-    let target;
+    let settled = false;
+    let req = null;
+
+    function done(error, result) {
+      if (settled) return;
+      settled = true;
+      if (error) {
+        try {
+          if (req && typeof req.destroy === 'function') req.destroy();
+          else if (req && typeof req.abort === 'function') req.abort();
+        } catch (ignored) {}
+        reject(error);
+      } else {
+        resolve(result);
+      }
+    }
+
     try {
-      target = new URL(`https://${normalizedHost}${path}`);
-      Object.entries(params || {}).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') {
-          target.searchParams.set(key, String(value));
+      const query = buildQuery(params);
+      req = https.get({
+        protocol: 'https:',
+        hostname: normalizedHost,
+        port: 443,
+        path: query ? path + '?' + query : path,
+        method: 'GET',
+        timeout: TIMEOUT_MS,
+        headers: {
+          'User-Agent': 'uTools-Calendar/1.0',
+          'Accept': 'application/json',
+          'Accept-Encoding': 'gzip, deflate'
         }
-      });
-    } catch (err) {
-      reject(err);
-      return;
-    }
-
-    const req = https.get(target, {
-      headers: {
-        'User-Agent': 'uTools-Calendar/1.0',
-        'Accept': 'application/json',
-        'Accept-Encoding': 'gzip, deflate'
-      }
-    }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400) {
-        res.resume();
-        reject(new Error('天气接口不支持重定向'));
-        return;
-      }
-
-      const contentType = String(res.headers['content-type'] || '').toLowerCase();
-      if (!contentType.includes('json')) {
-        res.resume();
-        reject(new Error('天气接口返回了非 JSON 内容'));
-        return;
-      }
-
-      const chunks = [];
-      let total = 0;
-      let settled = false;
-
-      res.on('data', (chunk) => {
-        total += chunk.length;
-        if (total > MAX_BYTES) {
-          settled = true;
-          req.destroy(new Error('天气接口响应过大'));
+      }, function (res) {
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400) {
+          done(new Error('天气服务返回了重定向，无法跟随'));
           return;
         }
-        chunks.push(chunk);
-      });
 
-      res.on('end', () => {
-        if (settled) return;
-        try {
-          const decoded = decodeBody(Buffer.concat(chunks), res.headers['content-encoding']);
-          if (decoded.length > MAX_BYTES) throw new Error('天气接口响应过大');
-          resolve({ data: JSON.parse(decoded.toString('utf8')), status: res.statusCode });
-        } catch (err) {
-          reject(err);
+        const contentType = String((res.headers && res.headers['content-type']) || '').toLowerCase();
+        if (contentType.indexOf('json') < 0) {
+          done(new Error('天气服务返回了非 JSON 内容'));
+          return;
         }
-      });
-    });
 
-    req.setTimeout(TIMEOUT_MS, () => {
-      req.destroy(new Error('天气接口请求超时'));
-    });
-    req.on('error', reject);
+        const chunks = [];
+        let total = 0;
+
+        res.on('data', function (chunk) {
+          total += chunk.length;
+          if (total > MAX_BYTES) {
+            done(new Error('天气服务响应过大'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+
+        res.on('aborted', function () {
+          done(new Error('连接被中断，可能被网关或代理拦截'));
+        });
+
+        res.on('end', function () {
+          if (settled) return;
+          settled = true;
+          try {
+            const buffer = Buffer.concat(chunks);
+            if (buffer.length > MAX_BYTES) throw new Error('天气服务响应过大');
+            resolve({ data: JSON.parse(decodeBody(buffer, res.headers['content-encoding']).toString('utf8')), status: status });
+          } catch (err) {
+            reject(new Error(describeError(err)));
+          }
+        });
+      });
+
+      req.on('timeout', function () {
+        done(new Error('天气服务连接超时，网络可能受限或需要代理'));
+      });
+
+      req.on('error', function (err) {
+        done(new Error(describeError(err)));
+      });
+    } catch (err) {
+      done(new Error(describeError(err)));
+    }
   });
 }
 
-window.utoolsApi = { setWeatherHost, qweatherGet };
+window.utoolsApi = { weatherGet: weatherGet };

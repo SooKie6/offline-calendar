@@ -46,11 +46,10 @@ const provinceNames = Object.keys(cityGroups);
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TODO_KEY = "calendar/todos";
 const THEME_KEY = "calendar/theme";
-const WEATHER_HOST_KEY = "calendar/qweatherHost";
-const WEATHER_KEY_KEY = "calendar/qweatherKey";
+const WEATHER_ON_KEY = "calendar/weatherOn";
 const CITY_KEY = "calendar/city";
 const WEEK_START_KEY = "calendar/weekStart";
-const DEFAULT_WEATHER_KEY = "";
+const LEGACY_QWEATHER_KEYS = ["calendar/qweatherHost", "calendar/qweatherKey"];
 const REMIND_OFFSETS = { ontime: 0, "10m": 10 * 60 * 1000, "1h": 60 * 60 * 1000, "1d": 24 * 60 * 60 * 1000 };
 const DEFAULT_CITY = {
   adCode: "110000",
@@ -123,43 +122,21 @@ function setStorage(key, value) {
   }
 }
 
-function getLocal(key, fallback) {
-  try {
-    const value = localStorage.getItem(key);
-    return value == null ? fallback : value;
-  } catch (err) {
-    return fallback;
-  }
-}
-
-function setLocal(key, value) {
-  try {
-    localStorage.setItem(key, String(value));
-  } catch (err) {
-    console.error("保存本地配置失败：", err);
-  }
-}
-
-function migrateWeatherCredentials() {
-  [WEATHER_HOST_KEY, WEATHER_KEY_KEY].forEach((key) => {
+// 天气源已换成 Open-Meteo（免费、无需注册和 Key），清掉历史和风凭据避免本地残留
+function clearLegacyWeatherCredentials() {
+  LEGACY_QWEATHER_KEYS.forEach((key) => {
     try {
-      if (!localStorage.getItem(key)) {
-        const synced = utools.dbStorage.getItem(key);
-        if (synced) {
-          localStorage.setItem(key, synced);
-          utools.dbStorage.removeItem(key);
-        }
-      }
+      localStorage.removeItem(key);
+      utools.dbStorage.removeItem(key);
     } catch (err) {
-      console.log("迁移天气配置：", err.message);
+      console.log("清理旧天气配置：", err.message);
     }
   });
 }
 
-migrateWeatherCredentials();
+clearLegacyWeatherCredentials();
 
-let weatherHost = getLocal(WEATHER_HOST_KEY, "");
-let weatherKey = getLocal(WEATHER_KEY_KEY, DEFAULT_WEATHER_KEY);
+let weatherOn = Number(getStorage(WEATHER_ON_KEY, 1)) !== 0;
 let selectedCity = getStorage(CITY_KEY, DEFAULT_CITY);
 let cityLocationCache = {};
 let cityPickerState = { province: "", city: "" };
@@ -184,7 +161,7 @@ function parseDateKey(key) {
   return new Date(y, m - 1, d);
 }
 
-// ========== 参考 lion1ou/calendar 的日期信息计算 ==========
+// ========== 日期信息计算 ==========
 function getAstro(month, day) {
   const s = "魔羯水瓶双鱼白羊金牛双子巨蟹狮子处女天秤天蝎射手魔羯";
   const arr = [20, 19, 21, 21, 21, 22, 23, 23, 23, 23, 22, 22];
@@ -302,7 +279,6 @@ function initApp() {
     weatherWind: document.getElementById("weather-wind"),
     weatherVisual: document.getElementById("weather-visual"),
     refreshWeather: document.getElementById("refresh-weather"),
-    weatherSetting: document.getElementById("weather-setting"),
     citySelectBtn: document.getElementById("city-select-btn"),
     citySelector: document.getElementById("city-selector"),
     citySearch: document.getElementById("city-search"),
@@ -311,14 +287,11 @@ function initApp() {
     cityCol: document.getElementById("city-col"),
     districtCol: document.getElementById("district-col"),
     cityResults: document.getElementById("city-results"),
-    weatherModal: document.getElementById("weather-modal"),
-    weatherHost: document.getElementById("weather-host"),
-    weatherKey: document.getElementById("weather-key"),
-    weatherCancel: document.getElementById("weather-cancel"),
-    weatherSave: document.getElementById("weather-save"),
     appModal: document.getElementById("app-modal"),
     weekSunday: document.getElementById("week-sunday"),
     weekMonday: document.getElementById("week-monday"),
+    weatherOnBtn: document.getElementById("weather-on"),
+    weatherOffBtn: document.getElementById("weather-off"),
     appClose: document.getElementById("app-close")
   };
 
@@ -342,14 +315,15 @@ function initApp() {
   dom.helpBtn.onclick = openAppModal;
   dom.weekSunday.onclick = () => setWeekStart(0);
   dom.weekMonday.onclick = () => setWeekStart(1);
+  dom.weatherOnBtn.onclick = () => setWeatherOn(true);
+  dom.weatherOffBtn.onclick = () => setWeatherOn(false);
   dom.appClose.onclick = closeAppModal;
   dom.addTodoBtn.onclick = openAddModal;
   dom.modalCancel.onclick = closeModal;
   dom.modalSave.onclick = saveTodo;
   dom.refreshWeather.onclick = refreshWeather;
-  dom.weatherSetting.onclick = openWeatherSetting;
-  dom.weatherCancel.onclick = closeWeatherSetting;
-  dom.weatherSave.onclick = saveWeatherSetting;
+  dom.weatherWind.onclick = refreshWeather;
+  dom.weatherWind.title = "点击重新获取天气";
   dom.citySelectBtn.onclick = toggleCitySelector;
   dom.citySearch.oninput = () => renderCityPicker(dom.citySearch.value);
   dom.provinceCol.onclick = onCityPickerClick;
@@ -365,7 +339,6 @@ function initApp() {
 
   dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
   renderThemeList();
-  configureWeatherHost();
   renderWeekHeader();
   startClock();
   goToday();
@@ -503,22 +476,23 @@ function stopClock() {
   clockTimer = null;
 }
 
-function configureWeatherHost() {
-  if (typeof window.utoolsApi?.setWeatherHost !== "function") return false;
-  if (!weatherHost) return true;
-  try {
-    window.utoolsApi.setWeatherHost(weatherHost);
-    return true;
-  } catch (err) {
-    if (dom) dom.weatherWind.innerText = err.message;
-    return false;
-  }
+function weatherErrorText(err) {
+  const msg = String((err && err.message) || err || "未知错误");
+  // preload 已经给出中文提示时直接展示，其余一律兜底成中文，界面上不出现英文
+  if (/[一-龥]/.test(msg)) return msg;
+  if (/ENOTFOUND|EAI_AGAIN/.test(msg)) return "无法解析天气服务域名，请检查网络";
+  if (/ECONNREFUSED/.test(msg)) return "无法连接天气服务，可能被防火墙拦截";
+  if (/ETIMEDOUT/.test(msg)) return "天气服务连接超时，网络可能受限或需要代理";
+  if (/ECONNRESET|EPIPE|socket hang up/.test(msg)) return "连接被中断，可能被网关或代理拦截";
+  if (/certificate|self[-_ ]?signed|unable to verify|SSL|TLS/i.test(msg)) return "HTTPS 证书校验失败，通常是代理拦截所致";
+  if (/proxy/i.test(msg)) return "网络代理导致请求失败";
+  return "天气请求失败，请稍后重试";
 }
 
 function renderWeekHeader() {
   const order = weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
   dom.weekHeader.innerHTML = order
-    .map((i) => `<span>${CD.WEEK_NAME_MAP[i].label}</span>`)
+    .map((i) => `<span class="${i === 0 || i === 6 ? "is-weekend" : ""}">${CD.WEEK_NAME_MAP[i].label}</span>`)
     .join("");
 }
 
@@ -531,9 +505,20 @@ function setWeekStart(value) {
   renderCalendar();
 }
 
+function setWeatherOn(value) {
+  weatherOn = Boolean(value);
+  setStorage(WEATHER_ON_KEY, weatherOn ? 1 : 0);
+  dom.weatherOnBtn.classList.toggle("active", weatherOn);
+  dom.weatherOffBtn.classList.toggle("active", !weatherOn);
+  weatherCache = { city: "", data: null, expire: 0 };
+  getWeather();
+}
+
 function openAppModal() {
   dom.weekSunday.classList.toggle("active", weekStart === 0);
   dom.weekMonday.classList.toggle("active", weekStart === 1);
+  dom.weatherOnBtn.classList.toggle("active", weatherOn);
+  dom.weatherOffBtn.classList.toggle("active", !weatherOn);
   dom.appModal.style.display = "flex";
 }
 
@@ -672,10 +657,6 @@ function onKeyDown(event) {
 
   if (dom.modal && dom.modal.style.display === "flex") {
     if (event.key === "Escape") closeModal();
-    return;
-  }
-  if (dom.weatherModal && dom.weatherModal.style.display === "flex") {
-    if (event.key === "Escape") closeWeatherSetting();
     return;
   }
 
@@ -857,45 +838,22 @@ function delTodo(id) {
   renderCalendar();
 }
 
-// ========== 天气：只允许通过 preload 白名单请求 ==========
-async function requestQWeather(path, params) {
-  if (typeof window.utoolsApi?.qweatherGet !== "function") {
-    throw new Error("当前环境不支持安全天气请求");
+// ========== 天气：Open-Meteo 免费接口，无需注册和 Key，只允许通过 preload 白名单请求 ==========
+const GEO_HOST = "geocoding-api.open-meteo.com";
+const FORECAST_HOST = "api.open-meteo.com";
+
+async function requestWeather(host, path, params) {
+  if (typeof window.utoolsApi?.weatherGet !== "function") {
+    throw new Error("uTools 未加载天气桥接（preload.js 未生效）");
   }
-  if (!configureWeatherHost()) throw new Error("API Host 未授权");
-  const host = weatherHost || "devapi.qweather.com";
-  const res = await window.utoolsApi.qweatherGet(host, path, params);
-  return res.data;
-}
-
-function openWeatherSetting() {
-  dom.weatherHost.value = weatherHost;
-  dom.weatherKey.value = weatherKey;
-  dom.weatherModal.style.display = "flex";
-}
-
-function closeWeatherSetting() {
-  dom.weatherModal.style.display = "none";
-}
-
-function saveWeatherSetting() {
-  const host = dom.weatherHost.value.trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
-  const key = dom.weatherKey.value.trim();
-  if (host && typeof window.utoolsApi?.setWeatherHost === "function") {
-    try {
-      window.utoolsApi.setWeatherHost(host);
-    } catch (err) {
-      dom.weatherWind.innerText = err.message;
-      return;
-    }
+  const res = await window.utoolsApi.weatherGet(host, path, params);
+  const data = res.data || {};
+  if (data.error === true) {
+    // Open-Meteo 的 reason 是英文，只写日志，界面上保持中文
+    console.log("天气服务拒绝请求：", data.reason);
+    throw new Error("天气服务拒绝了本次请求，请稍后重试");
   }
-  weatherHost = host;
-  weatherKey = key;
-  setLocal(WEATHER_HOST_KEY, weatherHost);
-  setLocal(WEATHER_KEY_KEY, weatherKey);
-  weatherCache = { city: "", data: null, expire: 0 };
-  closeWeatherSetting();
-  getWeather();
+  return data;
 }
 
 function toggleCitySelector(event) {
@@ -1049,17 +1007,39 @@ function onCityPickerClick(event) {
   }
 }
 
+// WMO 天气代码 → 中文描述（Open-Meteo 用 weather_code 表示天气现象）
+const WMO_TEXT = {
+  0: "晴", 1: "晴间多云", 2: "多云", 3: "阴",
+  45: "雾", 48: "雾凇",
+  51: "毛毛雨", 53: "毛毛雨", 55: "毛毛雨",
+  56: "冻毛毛雨", 57: "冻毛毛雨",
+  61: "小雨", 63: "中雨", 65: "大雨",
+  66: "冻雨", 67: "冻雨",
+  71: "小雪", 73: "中雪", 75: "大雪", 77: "雪粒",
+  80: "阵雨", 81: "阵雨", 82: "强阵雨",
+  85: "阵雪", 86: "阵雪",
+  95: "雷阵雨", 96: "雷阵雨伴冰雹", 99: "雷阵雨伴冰雹"
+};
+
+const WIND_DIRS = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
+
+function windDirText(degrees) {
+  const value = Number(degrees);
+  if (!Number.isFinite(value)) return "";
+  return WIND_DIRS[Math.round((((value % 360) + 360) % 360) / 45) % 8] + "风";
+}
+
 async function resolveCityLocation(city) {
   if (cityLocationCache[city.adCode]) return cityLocationCache[city.adCode];
   const name = city.cityName || city.countyName;
-  const data = await requestQWeather("/geo/v2/city/lookup", {
-    key: weatherKey,
-    location: name,
-    number: 1
+  const data = await requestWeather(GEO_HOST, "/v1/search", {
+    name,
+    language: "zh",
+    count: 1
   });
-  const loc = data.location && data.location[0];
-  if (!loc) return null;
-  cityLocationCache[city.adCode] = { id: loc.id, lat: loc.lat, lon: loc.lon };
+  const result = data.results && data.results[0];
+  if (!result) throw new Error(`天气服务地点库未收录「${name}」，请换上级城市`);
+  cityLocationCache[city.adCode] = { lat: result.latitude, lon: result.longitude };
   return cityLocationCache[city.adCode];
 }
 
@@ -1069,41 +1049,41 @@ function refreshWeather() {
 }
 
 async function getWeather() {
+  dom.cityName.innerText = cityLabel(selectedCity);
+
+  if (!weatherOn) {
+    dom.weatherTemp.innerText = "--°C";
+    dom.weatherType.innerText = "天气";
+    dom.weatherWind.innerText = "天气已关闭，可在「?」设置里开启";
+    return;
+  }
+
   dom.weatherTemp.innerText = "--°C";
   dom.weatherType.innerText = "天气";
   dom.weatherWind.innerText = "正在刷新...";
-  dom.cityName.innerText = cityLabel(selectedCity);
 
   const nowTs = Date.now();
   if (weatherCache.data && weatherCache.expire > nowTs) {
     renderWeatherUI(weatherCache.city, weatherCache.data);
     return;
   }
-  if (!weatherHost || !weatherKey) {
-    dom.weatherWind.innerText = "请点「设置」填写 Host 和 Key";
-    return;
-  }
 
   try {
     const loc = await resolveCityLocation(selectedCity);
-    if (!loc) {
-      dom.weatherWind.innerText = "未找到该城市";
-      return;
-    }
-    const weatherJson = await requestQWeather("/v7/weather/now", {
-      key: weatherKey,
-      location: loc.id
+    const data = await requestWeather(FORECAST_HOST, "/v1/forecast", {
+      latitude: loc.lat,
+      longitude: loc.lon,
+      current: "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m",
+      timezone: "auto",
+      wind_speed_unit: "kmh"
     });
-    if (weatherJson.code === "200") {
-      const label = cityLabel(selectedCity);
-      weatherCache = { city: label, data: weatherJson.now, expire: nowTs + 30 * 60 * 1000 };
-      renderWeatherUI(label, weatherJson.now);
-    } else {
-      dom.weatherWind.innerText = weatherJson.error?.detail || "天气接口返回错误";
-    }
+    if (!data.current) throw new Error("天气服务未返回实时数据");
+    const label = cityLabel(selectedCity);
+    weatherCache = { city: label, data: data.current, expire: nowTs + 10 * 60 * 1000 };
+    renderWeatherUI(label, data.current);
   } catch (err) {
-    console.log("天气网络请求失败：", err);
-    dom.weatherWind.innerText = "天气请求失败，点此重试";
+    console.log("天气请求失败：", err);
+    dom.weatherWind.innerText = `${weatherErrorText(err)}（点右侧 ↻ 重试）`;
   }
 }
 
@@ -1116,10 +1096,12 @@ function weatherIconClass(text) {
   return "icon-sunny";
 }
 
-function renderWeatherUI(city, now) {
+function renderWeatherUI(city, current) {
+  const text = WMO_TEXT[current.weather_code] || "未知";
   dom.cityName.innerText = city;
-  dom.weatherTemp.innerText = `${now.temp}°C`;
-  dom.weatherType.innerText = now.text;
-  dom.weatherWind.innerText = `${now.windDir}${now.windScale}级 | 湿度${now.humidity}%`;
-  dom.weatherVisual.setAttribute("class", `weather-visual ${weatherIconClass(now.text)}`);
+  dom.weatherTemp.innerText = `${Math.round(current.temperature_2m)}°C`;
+  dom.weatherType.innerText = text;
+  dom.weatherWind.innerText =
+    `${windDirText(current.wind_direction_10m)}${Math.round(current.wind_speed_10m)}km/h | 湿度${current.relative_humidity_2m}%`;
+  dom.weatherVisual.setAttribute("class", `weather-visual ${weatherIconClass(text)}`);
 }

@@ -305,6 +305,10 @@ body {
   padding: 6px 0;
 }
 
+.week-header span.is-weekend {
+  color: var(--main-color);
+}
+
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -331,14 +335,20 @@ body {
 }
 
 .calendar-day.other-month {
-  opacity: 0.32;
+  opacity: 1;
 }
 
 .calendar-day.today {
-  background: var(--main-color-soft);
-  color: var(--main-color);
-  outline: 2px solid var(--main-color);
-  outline-offset: -2px;
+  background: transparent;
+  outline: none;
+}
+
+/* 今天：数字用实心色块；选中：整格描边，两者一眼区分 */
+.calendar-day.today:not(.active) .day-num {
+  background: var(--main-color);
+  color: #fff;
+  border-radius: 999px;
+  padding: 1px 8px;
 }
 
 .calendar-day.today.active {
@@ -379,7 +389,13 @@ body {
   color: #fff;
 }
 
-.calendar-day.today:not(.active) .day-num,
+.calendar-day.today:not(.active) .day-num {
+  background: var(--main-color);
+  color: #fff;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
 .calendar-day.today:not(.active) .day-label {
   color: var(--main-color);
 }
@@ -433,6 +449,36 @@ body.utools-dark .calendar-day .day-label.is-term {
   color: #3fc0ae;
 }
 
+/* 跨月日期：只淡化文字，节假日「休/班」角标仍要看得清 */
+.calendar-day.other-month .day-num {
+  color: #cfd2d8;
+}
+
+.calendar-day.other-month .day-label,
+.calendar-day.other-month .day-label.is-festival,
+.calendar-day.other-month .day-label.is-term {
+  color: #d5d8dd;
+}
+
+.calendar-day.other-month .day-badge {
+  opacity: 0.5;
+}
+
+.calendar-day.other-month .dot {
+  opacity: 0.45;
+}
+
+body.utools-dark .calendar-day.other-month .day-num,
+body.utools-dark .calendar-day.other-month .day-label {
+  color: #4d4d58;
+}
+
+/* 选中日期：非今天时也要有明显标记 */
+.calendar-day.active {
+  background: var(--main-color-soft);
+  box-shadow: inset 0 0 0 1.5px var(--main-color);
+}
+
 .dot {
   position: absolute;
   bottom: 8px;
@@ -477,8 +523,8 @@ body.utools-dark .calendar-day .day-label.is-term {
 }
 
 .weather-visual {
-  width: 78px;
-  height: 78px;
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
 }
 
@@ -492,6 +538,10 @@ body.utools-dark .calendar-day .day-label.is-term {
 .weather-visual.icon-snow .icon-snow,
 .weather-visual.icon-haze .icon-haze {
   display: inline;
+}
+
+.weather-info {
+  min-width: 0;
 }
 
 .weather-info #weather-type {
@@ -508,11 +558,15 @@ body.utools-dark .calendar-day .day-label.is-term {
 }
 
 .weather-info #weather-wind {
-  max-width: 230px;
-  font-size: 12px;
+  max-width: none;
+  font-size: 11.5px;
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.75);
   margin-top: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .weather-top {
@@ -537,14 +591,9 @@ body.utools-dark .calendar-day .day-label.is-term {
   font-size: 12px;
 }
 
-#weather-setting {
-  padding: 4px 9px;
-  border-radius: 8px;
-}
-
 #refresh-weather {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
 }
 
@@ -799,9 +848,12 @@ body.utools-dark .calendar-day .day-label.is-term {
 
 .empty-tip {
   text-align: center;
-  padding: 22px 0;
+  padding: 26px 0;
   color: rgba(255, 255, 255, 0.72);
   font-size: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
 }
 
 .todo-item {
