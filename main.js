@@ -24,6 +24,16 @@ if (typeof utools.onScheduleTrigger === "function") {
 const Lunar = window.LunarCalendar;
 const CD = window.CalendarData;
 const CityData = window.CityData || [];
+const PROVINCE_MAP = window.CityProvinceMap || {};
+const cityGroups = {};
+CityData.forEach((city) => {
+  const province = PROVINCE_MAP[city.adCode.slice(0, 2)] || "其他";
+  const cityName = city.cityName || city.countyName || "其他";
+  if (!cityGroups[province]) cityGroups[province] = {};
+  if (!cityGroups[province][cityName]) cityGroups[province][cityName] = [];
+  cityGroups[province][cityName].push(city);
+});
+const provinceNames = Object.keys(cityGroups);
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TODO_KEY = "calendar/todos";
 const THEME_KEY = "calendar/theme";
@@ -143,6 +153,7 @@ let weatherHost = getLocal(WEATHER_HOST_KEY, "");
 let weatherKey = getLocal(WEATHER_KEY_KEY, DEFAULT_WEATHER_KEY);
 let selectedCity = getStorage(CITY_KEY, DEFAULT_CITY);
 let cityLocationCache = {};
+let cityPickerState = { province: "", city: "" };
 
 function applyTheme() {
   document.documentElement.style.setProperty("--main-color", THEMES[themeIndex].color);
@@ -236,11 +247,16 @@ function initApp() {
     weekHeader: document.getElementById("week-header"),
     dateTitleBtn: document.getElementById("date-title-btn"),
     monthPicker: document.getElementById("month-picker"),
-    pickerYear: document.getElementById("picker-year"),
+    pickerYearBtn: document.getElementById("picker-year-btn"),
+    pickerYearCurrent: document.getElementById("picker-year-current"),
+    pickerYearList: document.getElementById("picker-year-list"),
     pickerMonths: document.getElementById("picker-months"),
     pickerToday: document.getElementById("picker-today"),
     clock: document.getElementById("clock"),
-    themeSelect: document.getElementById("theme-select"),
+    themeWrap: document.getElementById("theme-wrap"),
+    themeBtn: document.getElementById("theme-btn"),
+    themeCurrent: document.getElementById("theme-current"),
+    themeList: document.getElementById("theme-list"),
     helpBtn: document.getElementById("help-btn"),
     dateDetail: document.getElementById("date-detail"),
     selectDateText: document.getElementById("select-date"),
@@ -266,7 +282,11 @@ function initApp() {
     citySelectBtn: document.getElementById("city-select-btn"),
     citySelector: document.getElementById("city-selector"),
     citySearch: document.getElementById("city-search"),
-    cityList: document.getElementById("city-list"),
+    cityColumns: document.getElementById("city-columns"),
+    provinceCol: document.getElementById("province-col"),
+    cityCol: document.getElementById("city-col"),
+    districtCol: document.getElementById("district-col"),
+    cityResults: document.getElementById("city-results"),
     weatherModal: document.getElementById("weather-modal"),
     weatherHost: document.getElementById("weather-host"),
     weatherKey: document.getElementById("weather-key"),
@@ -285,12 +305,14 @@ function initApp() {
   mediaQuery.addEventListener("change", (event) => applyDark(event.matches));
 
   dom.dateTitleBtn.onclick = toggleMonthPicker;
-  dom.pickerYear.onchange = () => setPickerYear(Number(dom.pickerYear.value));
+  dom.pickerYearBtn.onclick = togglePickerYearList;
+  dom.pickerYearList.onclick = onPickerYearClick;
   dom.pickerToday.onclick = () => {
     closeMonthPicker();
     goToday();
   };
-  dom.themeSelect.onchange = changeTheme;
+  dom.themeBtn.onclick = toggleThemeList;
+  dom.themeList.onclick = onThemeListClick;
   dom.helpBtn.onclick = openAppModal;
   dom.weekSunday.onclick = () => setWeekStart(0);
   dom.weekMonday.onclick = () => setWeekStart(1);
@@ -303,8 +325,11 @@ function initApp() {
   dom.weatherCancel.onclick = closeWeatherSetting;
   dom.weatherSave.onclick = saveWeatherSetting;
   dom.citySelectBtn.onclick = toggleCitySelector;
-  dom.citySearch.oninput = () => renderCityList(dom.citySearch.value);
-  dom.cityList.onclick = onCityListClick;
+  dom.citySearch.oninput = () => renderCityPicker(dom.citySearch.value);
+  dom.provinceCol.onclick = onCityPickerClick;
+  dom.cityCol.onclick = onCityPickerClick;
+  dom.districtCol.onclick = onCityPickerClick;
+  dom.cityResults.onclick = onCityPickerClick;
   document.addEventListener("click", onDocumentClick);
   document.addEventListener("keydown", onKeyDown);
   document.addEventListener("visibilitychange", () => {
@@ -313,7 +338,7 @@ function initApp() {
   });
 
   dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
-  initThemeSelect();
+  renderThemeList();
   configureWeatherHost();
   renderWeekHeader();
   startClock();
@@ -321,17 +346,40 @@ function initApp() {
   setTimeout(getWeather, 200);
 }
 
-function initThemeSelect() {
-  dom.themeSelect.innerHTML = THEMES
-    .map((theme, index) => `<option value="${index}">${theme.name}</option>`)
+function renderThemeList() {
+  dom.themeCurrent.innerText = THEMES[themeIndex].name;
+  dom.themeList.innerHTML = THEMES
+    .map((theme, index) => `<button data-theme="${index}" class="${index === themeIndex ? "active" : ""}">${theme.name}</button>`)
     .join("");
-  dom.themeSelect.value = String(themeIndex);
 }
 
-function changeTheme() {
-  themeIndex = Number(dom.themeSelect.value);
+function toggleThemeList() {
+  if (dom.themeList.classList.contains("open")) closeThemeList();
+  else {
+    renderThemeList();
+    dom.themeList.classList.add("open");
+    dom.themeBtn.classList.add("open");
+  }
+}
+
+function closeThemeList() {
+  dom.themeList.classList.remove("open");
+  dom.themeBtn.classList.remove("open");
+}
+
+function onThemeListClick(event) {
+  const button = event.target.closest("button[data-theme]");
+  if (!button) return;
+  changeTheme(Number(button.dataset.theme));
+  closeThemeList();
+}
+
+function changeTheme(index) {
+  if (index < 0 || index >= THEMES.length) return;
+  themeIndex = index;
   applyTheme();
   setStorage(THEME_KEY, themeIndex);
+  renderThemeList();
 }
 
 function clampSelectDay(year, monthIndex) {
@@ -354,15 +402,41 @@ function openMonthPicker() {
 function closeMonthPicker() {
   dom.monthPicker.classList.remove("open");
   dom.dateTitleBtn.classList.remove("open");
+  closePickerYearList();
+}
+
+function renderPickerYears() {
+  dom.pickerYearCurrent.innerText = `${currentYear} 年`;
+  const years = [];
+  for (let y = 1900; y <= 2100; y++) years.push(y);
+  dom.pickerYearList.innerHTML = years
+    .map((y) => `<button data-year="${y}" class="${y === currentYear ? "active" : ""}">${y} 年</button>`)
+    .join("");
+}
+
+function togglePickerYearList() {
+  if (dom.pickerYearList.classList.contains("open")) closePickerYearList();
+  else {
+    renderPickerYears();
+    dom.pickerYearList.classList.add("open");
+    dom.pickerYearBtn.classList.add("open");
+  }
+}
+
+function closePickerYearList() {
+  dom.pickerYearList.classList.remove("open");
+  dom.pickerYearBtn.classList.remove("open");
+}
+
+function onPickerYearClick(event) {
+  const button = event.target.closest("button[data-year]");
+  if (!button) return;
+  setPickerYear(Number(button.dataset.year));
+  closePickerYearList();
 }
 
 function renderMonthPicker() {
-  const years = [];
-  for (let y = 1900; y <= 2100; y++) years.push(y);
-  dom.pickerYear.innerHTML = years
-    .map((y) => `<option value="${y}">${y} 年</option>`)
-    .join("");
-  dom.pickerYear.value = String(currentYear);
+  renderPickerYears();
   dom.pickerMonths.innerHTML = Array.from({ length: 12 }, (_, index) => {
     const active = index === currentMonth ? " active" : "";
     return `<button data-month="${index}" class="${active.trim()}">${index + 1}月</button>`;
@@ -382,6 +456,7 @@ function setPickerYear(year) {
   currentYear = year;
   clampSelectDay(currentYear, currentMonth);
   renderCalendar();
+  renderPickerYears();
   renderMonthPicker();
 }
 
@@ -545,6 +620,14 @@ function goToday() {
 }
 
 function onKeyDown(event) {
+  if (dom.themeList && dom.themeList.classList.contains("open")) {
+    if (event.key === "Escape") closeThemeList();
+    return;
+  }
+  if (dom.pickerYearList && dom.pickerYearList.classList.contains("open")) {
+    if (event.key === "Escape") closePickerYearList();
+    return;
+  }
   if (dom.monthPicker && dom.monthPicker.classList.contains("open")) {
     if (event.key === "Escape") closeMonthPicker();
     return;
@@ -791,15 +874,19 @@ function saveWeatherSetting() {
 function toggleCitySelector(event) {
   event.stopPropagation();
   const open = dom.citySelector.classList.toggle("open");
+  dom.citySelectBtn.classList.toggle("open", open);
   if (open) {
     dom.citySearch.value = "";
-    renderCityList("");
+    cityPickerState.province = provinceOf(selectedCity);
+    cityPickerState.city = selectedCity.cityName || "";
+    renderCityPicker("");
     dom.citySearch.focus();
   }
 }
 
 function closeCitySelector() {
   dom.citySelector.classList.remove("open");
+  dom.citySelectBtn.classList.remove("open");
 }
 
 function onDocumentClick(event) {
@@ -811,6 +898,10 @@ function onDocumentClick(event) {
     if (dom.monthPicker.contains(event.target) || dom.dateTitleBtn.contains(event.target)) return;
     closeMonthPicker();
   }
+  if (dom.themeList.classList.contains("open")) {
+    if (dom.themeWrap.contains(event.target)) return;
+    closeThemeList();
+  }
 }
 
 function cityLabel(city) {
@@ -819,25 +910,17 @@ function cityLabel(city) {
     : city.countyName || city.cityName || "";
 }
 
-function renderCityList(keyword) {
-  const k = String(keyword || "").trim().toLowerCase();
-  const list = k
-    ? CityData.filter((city) =>
-        [city.cityName, city.countyName, ...(city.cityPy || []), ...(city.countyPy || [])]
-          .some((v) => String(v || "").toLowerCase().includes(k))
-      )
-    : CityData;
-  const shown = list.slice(0, 200);
-  dom.cityList.innerHTML = shown.length
-    ? shown.map((city) => `<div class="city-item" data-adcode="${escapeHtml(city.adCode)}">${escapeHtml(cityLabel(city))}</div>`).join("")
-    : '<div class="city-empty">没有匹配城市</div>';
-  dom.cityList.scrollTop = 0;
+function provinceOf(city) {
+  return PROVINCE_MAP[String(city.adCode || "").slice(0, 2)] || "其他";
 }
 
-function onCityListClick(event) {
-  const item = event.target.closest(".city-item");
-  if (!item) return;
-  const city = CityData.find((c) => c.adCode === item.dataset.adcode);
+function cityRepresentative(items) {
+  return items.find((city) => city.adCode.endsWith("0000")) ||
+    items.find((city) => city.countyName === `${city.cityName}市`) ||
+    items[0];
+}
+
+function selectCity(city) {
   if (!city) return;
   selectedCity = city;
   setStorage(CITY_KEY, city);
@@ -845,6 +928,86 @@ function onCityListClick(event) {
   closeCitySelector();
   weatherCache = { city: "", data: null, expire: 0 };
   getWeather();
+}
+
+function renderCityPicker(keyword) {
+  const k = String(keyword || "").trim().toLowerCase();
+  if (k) {
+    dom.cityColumns.style.display = "none";
+    dom.cityResults.style.display = "block";
+    const results = CityData.filter((city) =>
+      [provinceOf(city), city.cityName, city.countyName, ...(city.cityPy || []), ...(city.countyPy || [])]
+        .some((value) => String(value || "").toLowerCase().includes(k))
+    ).slice(0, 80);
+    dom.cityResults.innerHTML = results.length
+      ? results.map((city) => `
+          <button class="city-item result-item" data-adcode="${escapeHtml(city.adCode)}">
+            <span>${escapeHtml(provinceOf(city))} / ${escapeHtml(city.cityName)} / ${escapeHtml(city.countyName)}</span>
+          </button>`).join("")
+      : '<div class="city-empty">没有匹配城市</div>';
+    dom.cityResults.scrollTop = 0;
+    return;
+  }
+
+  dom.cityColumns.style.display = "grid";
+  dom.cityResults.style.display = "none";
+  renderProvinceColumn();
+  renderCityColumn();
+  renderDistrictColumn();
+}
+
+function renderProvinceColumn() {
+  dom.provinceCol.innerHTML = '<div class="city-col-title">省 / 直辖市</div>' +
+    provinceNames.map((name) => `
+      <button class="city-item ${name === cityPickerState.province ? "active" : ""}" data-province="${escapeHtml(name)}">${escapeHtml(name)}</button>
+    `).join("");
+}
+
+function renderCityColumn() {
+  const cities = Object.keys(cityGroups[cityPickerState.province] || {});
+  dom.cityCol.innerHTML = '<div class="city-col-title">市</div>' +
+    (cities.length
+      ? cities.map((name) => `
+          <button class="city-item ${name === cityPickerState.city ? "active" : ""}" data-city="${escapeHtml(name)}">${escapeHtml(name)}</button>
+        `).join("")
+      : '<div class="city-empty">请选择省份</div>');
+}
+
+function renderDistrictColumn() {
+  const items = cityGroups[cityPickerState.province]?.[cityPickerState.city] || [];
+  if (!items.length) {
+    dom.districtCol.innerHTML = '<div class="city-col-title">区 / 县</div><div class="city-empty">请选择城市</div>';
+    return;
+  }
+  const representative = cityRepresentative(items);
+  const districts = items
+    .filter((city) => city !== representative)
+    .map((city) => `
+      <button class="city-item ${city.adCode === selectedCity.adCode ? "active" : ""}" data-adcode="${escapeHtml(city.adCode)}">${escapeHtml(city.countyName)}</button>
+    `).join("");
+  dom.districtCol.innerHTML = '<div class="city-col-title">区 / 县</div>' +
+    `<button class="city-item city-all ${representative.adCode === selectedCity.adCode ? "active" : ""}" data-adcode="${escapeHtml(representative.adCode)}">全市 / 本市</button>` +
+    districts;
+}
+
+function onCityPickerClick(event) {
+  const provinceButton = event.target.closest("button[data-province]");
+  if (provinceButton) {
+    cityPickerState.province = provinceButton.dataset.province;
+    cityPickerState.city = "";
+    renderCityPicker("");
+    return;
+  }
+  const cityButton = event.target.closest("button[data-city]");
+  if (cityButton) {
+    cityPickerState.city = cityButton.dataset.city;
+    renderCityPicker("");
+    return;
+  }
+  const adCodeButton = event.target.closest("button[data-adcode]");
+  if (adCodeButton) {
+    selectCity(CityData.find((city) => city.adCode === adCodeButton.dataset.adcode));
+  }
 }
 
 async function resolveCityLocation(city) {

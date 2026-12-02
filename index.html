@@ -15,11 +15,21 @@
       </button>
       <div class="header-actions">
         <button class="help-btn" id="help-btn" title="设置与快捷键">?</button>
-        <select class="theme-select" id="theme-select" title="选择主题"></select>
+        <div class="custom-select" id="theme-wrap">
+          <button class="custom-select-btn" id="theme-btn" title="选择主题">
+            <span id="theme-current">韵紫</span><span class="caret">▾</span>
+          </button>
+          <div class="custom-select-list" id="theme-list"></div>
+        </div>
       </div>
       <div class="month-picker" id="month-picker">
         <div class="picker-head">
-          <select id="picker-year"></select>
+          <div class="custom-select" id="picker-year-wrap">
+            <button class="custom-select-btn" id="picker-year-btn">
+              <span id="picker-year-current">2026 年</span><span class="caret">▾</span>
+            </button>
+            <div class="custom-select-list" id="picker-year-list"></div>
+          </div>
         </div>
         <div class="month-grid" id="picker-months"></div>
         <button id="picker-today">回到今天</button>
@@ -50,7 +60,7 @@
       </div>
       <div class="weather-top">
         <button class="city-select-btn" id="city-select-btn" title="选择城市">
-          <span id="city-name">北京</span><span class="city-caret">⌃</span>
+          <span id="city-name">北京</span><span class="city-caret">▾</span>
         </button>
         <div class="weather-actions">
           <button id="weather-setting" title="天气设置">设置</button>
@@ -58,8 +68,13 @@
         </div>
       </div>
       <div class="city-selector" id="city-selector">
-        <input type="text" id="city-search" placeholder="搜索城市或拼音，如 beijing">
-        <div class="city-list" id="city-list"></div>
+        <input type="text" id="city-search" placeholder="搜索省 / 市 / 区县 / 拼音">
+        <div class="city-columns" id="city-columns">
+          <div class="city-col" id="province-col"></div>
+          <div class="city-col" id="city-col"></div>
+          <div class="city-col" id="district-col"></div>
+        </div>
+        <div class="city-results" id="city-results"></div>
       </div>
     </div>
 
