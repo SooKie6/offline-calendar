@@ -1,16 +1,7 @@
 // uTools 天气请求桥接：仅允许 Open-Meteo 免费天气接口的固定域名与路径，强制 https
-// 兼容旧版 Electron / Node：模块用裸名加载，请求只用最基础的 options 对象写法
-function loadModule(name) {
-  try {
-    return require('node:' + name);
-  } catch (err) {
-    return require(name);
-  }
-}
-
-const https = loadModule('https');
-const zlib = loadModule('zlib');
-const net = loadModule('net');
+const https = require('https');
+const zlib = require('zlib');
+const net = require('net');
 
 const TIMEOUT_MS = 8000;
 const MAX_BYTES = 1024 * 1024;

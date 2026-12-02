@@ -1,9 +1,9 @@
 {
-  "pluginName": "多功能日历待办",
-  "name": "多功能日历待办",
-  "version": "1.0.0",
+  "pluginName": "大牛腿日历",
+  "name": "大牛腿日历",
+  "version": "1.0.1",
   "description": "公历农历、节气节日、节假日调休、天气与日程待办",
-  "author": "开发者",
+  "author": "SooKie6",
   "logo": "icon.png",
   "main": "index.html",
   "preload": "preload.js",
