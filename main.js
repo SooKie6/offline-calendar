@@ -50,7 +50,6 @@ const THEMES = [
   { name: "玫红", color: "#e11d48" }
 ];
 
-let stepUnit = "month";
 let weekStart = Number(getStorage(WEEK_START_KEY, 0)) === 1 ? 1 : 0;
 let currentYear = new Date().getFullYear();
 let currentMonth = new Date().getMonth();
@@ -235,13 +234,13 @@ function initApp() {
     ymTitle: document.getElementById("ym-title"),
     calendarGrid: document.getElementById("calendar-grid"),
     weekHeader: document.getElementById("week-header"),
-    stepMinus: document.getElementById("step-minus"),
-    stepPlus: document.getElementById("step-plus"),
-    unitYear: document.getElementById("unit-year"),
-    unitMonth: document.getElementById("unit-month"),
+    dateTitleBtn: document.getElementById("date-title-btn"),
+    monthPicker: document.getElementById("month-picker"),
+    pickerYear: document.getElementById("picker-year"),
+    pickerMonths: document.getElementById("picker-months"),
+    pickerToday: document.getElementById("picker-today"),
     clock: document.getElementById("clock"),
-    todayBtn: document.getElementById("today-btn"),
-    themeBtn: document.getElementById("theme-btn"),
+    themeSelect: document.getElementById("theme-select"),
     helpBtn: document.getElementById("help-btn"),
     dateDetail: document.getElementById("date-detail"),
     selectDateText: document.getElementById("select-date"),
@@ -285,12 +284,13 @@ function initApp() {
   applyDark(typeof utools !== "undefined" && utools.isDarkColors ? utools.isDarkColors() : mediaQuery.matches);
   mediaQuery.addEventListener("change", (event) => applyDark(event.matches));
 
-  dom.stepMinus.onclick = () => stepBy(-1);
-  dom.stepPlus.onclick = () => stepBy(1);
-  dom.unitYear.onclick = () => setStepUnit("year");
-  dom.unitMonth.onclick = () => setStepUnit("month");
-  dom.todayBtn.onclick = goToday;
-  dom.themeBtn.onclick = cycleTheme;
+  dom.dateTitleBtn.onclick = toggleMonthPicker;
+  dom.pickerYear.onchange = () => setPickerYear(Number(dom.pickerYear.value));
+  dom.pickerToday.onclick = () => {
+    closeMonthPicker();
+    goToday();
+  };
+  dom.themeSelect.onchange = changeTheme;
   dom.helpBtn.onclick = openAppModal;
   dom.weekSunday.onclick = () => setWeekStart(0);
   dom.weekMonday.onclick = () => setWeekStart(1);
@@ -298,7 +298,7 @@ function initApp() {
   dom.addTodoBtn.onclick = openAddModal;
   dom.modalCancel.onclick = closeModal;
   dom.modalSave.onclick = saveTodo;
-  dom.refreshWeather.onclick = getWeather;
+  dom.refreshWeather.onclick = refreshWeather;
   dom.weatherSetting.onclick = openWeatherSetting;
   dom.weatherCancel.onclick = closeWeatherSetting;
   dom.weatherSave.onclick = saveWeatherSetting;
@@ -313,24 +313,76 @@ function initApp() {
   });
 
   dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
-  dom.themeBtn.innerText = THEMES[themeIndex].name;
+  initThemeSelect();
   configureWeatherHost();
-  setStepUnit(stepUnit);
   renderWeekHeader();
   startClock();
   goToday();
   setTimeout(getWeather, 200);
 }
 
-function setStepUnit(unit) {
-  stepUnit = unit;
-  dom.unitYear.classList.toggle("active", unit === "year");
-  dom.unitMonth.classList.toggle("active", unit === "month");
+function initThemeSelect() {
+  dom.themeSelect.innerHTML = THEMES
+    .map((theme, index) => `<option value="${index}">${theme.name}</option>`)
+    .join("");
+  dom.themeSelect.value = String(themeIndex);
 }
 
-function stepBy(direction) {
-  if (stepUnit === "year") changeYear(direction);
-  else changeMonth(direction);
+function changeTheme() {
+  themeIndex = Number(dom.themeSelect.value);
+  applyTheme();
+  setStorage(THEME_KEY, themeIndex);
+}
+
+function clampSelectDay(year, monthIndex) {
+  const day = Number(selectDay.split("-")[2]);
+  const maxDay = new Date(year, monthIndex + 1, 0).getDate();
+  selectDay = formatDate(year, monthIndex, Math.min(day, maxDay));
+}
+
+function toggleMonthPicker() {
+  if (dom.monthPicker.classList.contains("open")) closeMonthPicker();
+  else openMonthPicker();
+}
+
+function openMonthPicker() {
+  renderMonthPicker();
+  dom.monthPicker.classList.add("open");
+  dom.dateTitleBtn.classList.add("open");
+}
+
+function closeMonthPicker() {
+  dom.monthPicker.classList.remove("open");
+  dom.dateTitleBtn.classList.remove("open");
+}
+
+function renderMonthPicker() {
+  const years = [];
+  for (let y = 1900; y <= 2100; y++) years.push(y);
+  dom.pickerYear.innerHTML = years
+    .map((y) => `<option value="${y}">${y} 年</option>`)
+    .join("");
+  dom.pickerYear.value = String(currentYear);
+  dom.pickerMonths.innerHTML = Array.from({ length: 12 }, (_, index) => {
+    const active = index === currentMonth ? " active" : "";
+    return `<button data-month="${index}" class="${active.trim()}">${index + 1}月</button>`;
+  }).join("");
+  dom.pickerMonths.onclick = (event) => {
+    const button = event.target.closest("button[data-month]");
+    if (!button) return;
+    currentMonth = Number(button.dataset.month);
+    clampSelectDay(currentYear, currentMonth);
+    closeMonthPicker();
+    renderCalendar();
+  };
+}
+
+function setPickerYear(year) {
+  if (!Number.isFinite(year)) return;
+  currentYear = year;
+  clampSelectDay(currentYear, currentMonth);
+  renderCalendar();
+  renderMonthPicker();
 }
 
 function updateClock() {
@@ -492,18 +544,11 @@ function goToday() {
   renderCalendar();
 }
 
-function cycleTheme() {
-  themeIndex = (themeIndex + 1) % THEMES.length;
-  applyTheme();
-  dom.themeBtn.innerText = THEMES[themeIndex].name;
-  try {
-    utools.dbStorage.setItem(THEME_KEY, themeIndex);
-  } catch (err) {
-    console.error("保存主题失败：", err);
-  }
-}
-
 function onKeyDown(event) {
+  if (dom.monthPicker && dom.monthPicker.classList.contains("open")) {
+    if (event.key === "Escape") closeMonthPicker();
+    return;
+  }
   if (dom.citySelector && dom.citySelector.classList.contains("open")) {
     if (event.key === "Escape") closeCitySelector();
     return;
@@ -513,7 +558,7 @@ function onKeyDown(event) {
     return;
   }
   const tag = document.activeElement?.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
   if (dom.modal && dom.modal.style.display === "flex") {
     if (event.key === "Escape") closeModal();
@@ -758,9 +803,14 @@ function closeCitySelector() {
 }
 
 function onDocumentClick(event) {
-  if (!dom.citySelector.classList.contains("open")) return;
-  if (dom.citySelector.contains(event.target) || dom.citySelectBtn.contains(event.target)) return;
-  closeCitySelector();
+  if (dom.citySelector.classList.contains("open")) {
+    if (dom.citySelector.contains(event.target) || dom.citySelectBtn.contains(event.target)) return;
+    closeCitySelector();
+  }
+  if (dom.monthPicker.classList.contains("open")) {
+    if (dom.monthPicker.contains(event.target) || dom.dateTitleBtn.contains(event.target)) return;
+    closeMonthPicker();
+  }
 }
 
 function cityLabel(city) {
@@ -811,10 +861,15 @@ async function resolveCityLocation(city) {
   return cityLocationCache[city.adCode];
 }
 
+function refreshWeather() {
+  weatherCache = { city: "", data: null, expire: 0 };
+  getWeather();
+}
+
 async function getWeather() {
   dom.weatherTemp.innerText = "--°C";
   dom.weatherType.innerText = "天气";
-  dom.weatherWind.innerText = "未配置天气接口";
+  dom.weatherWind.innerText = "正在刷新...";
   dom.cityName.innerText = cityLabel(selectedCity);
 
   const nowTs = Date.now();
@@ -822,7 +877,10 @@ async function getWeather() {
     renderWeatherUI(weatherCache.city, weatherCache.data);
     return;
   }
-  if (!weatherHost || !weatherKey) return;
+  if (!weatherHost || !weatherKey) {
+    dom.weatherWind.innerText = "请点「设置」填写 Host 和 Key";
+    return;
+  }
 
   try {
     const loc = await resolveCityLocation(selectedCity);

@@ -54,13 +54,96 @@ body {
   padding-bottom: 24px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
+  position: relative;
+  z-index: 60;
 }
 
-.header-bar h2 {
+.date-title-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
   font-size: 26px;
   font-weight: 600;
   letter-spacing: 1px;
   white-space: nowrap;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+
+.date-caret {
+  font-size: 14px;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+
+.date-title-btn.open .date-caret {
+  transform: rotate(180deg);
+}
+
+.month-picker {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 300px;
+  background: #fff;
+  color: #2c2c2e;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  padding: 14px;
+  z-index: 80;
+}
+
+.month-picker.open {
+  display: block;
+}
+
+.picker-head select {
+  width: 100%;
+  font-size: 13px;
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.month-grid button {
+  padding: 8px 0;
+  border: 1px solid #ececf0;
+  border-radius: 8px;
+  background: #fff;
+  color: #555;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.month-grid button:hover {
+  border-color: var(--main-color);
+  color: var(--main-color);
+}
+
+.month-grid button.active {
+  background: var(--main-color);
+  border-color: var(--main-color);
+  color: #fff;
+}
+
+#picker-today {
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-radius: 8px;
+  background: var(--main-color-soft);
+  color: var(--main-color);
+  cursor: pointer;
+  font-size: 13px;
 }
 
 .header-actions {
@@ -69,8 +152,8 @@ body {
   gap: 10px;
 }
 
-.theme-btn,
-.help-btn {
+.help-btn,
+.theme-select {
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
@@ -79,59 +162,23 @@ body {
   cursor: pointer;
   font-size: 12px;
   white-space: nowrap;
+  font-family: inherit;
 }
 
-.theme-btn:hover,
-.help-btn:hover {
+.theme-select {
+  appearance: none;
+  padding-right: 18px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 50%, calc(100% - 6px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+
+.help-btn:hover,
+.theme-select:hover {
   color: var(--main-color);
   border-color: var(--main-color);
-}
-
-.year-month-control {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.year-month-control button {
-  border: none;
-  cursor: pointer;
-  font-size: 14px;
-  transition: 0.2s;
-}
-
-#step-minus,
-#step-plus {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #e6e6e9;
-  color: #6b6b73;
-}
-
-body.utools-dark #step-minus,
-body.utools-dark #step-plus {
-  background: #34343c;
-  color: #c8c8d0;
-}
-
-#step-minus:hover,
-#step-plus:hover {
-  background: var(--main-color);
-  color: #fff;
-}
-
-.year-month-control .unit {
-  width: 30px;
-  height: 28px;
-  border-radius: 6px;
-  background: transparent;
-  color: #a5a5ad;
-}
-
-.year-month-control .unit.active {
-  background: var(--main-color);
-  color: #fff;
 }
 
 .week-header {
@@ -267,17 +314,6 @@ body.utools-dark #step-plus {
   background: #e11d48;
 }
 
-.today-link {
-  align-self: flex-start;
-  margin-top: 8px;
-  border: none;
-  background: transparent;
-  color: var(--main-color);
-  font-size: 12px;
-  cursor: pointer;
-  padding: 4px 0;
-}
-
 .right-panel {
   flex: 1;
   display: flex;
@@ -286,7 +322,7 @@ body.utools-dark #step-plus {
   background: var(--main-color);
   color: #fff;
   padding: 32px 32px 18px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .clock {
@@ -409,14 +445,15 @@ body.utools-dark #step-plus {
   display: none;
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
+  right: auto;
   width: 280px;
   max-height: 320px;
   background: #fff;
   color: #2c2c2e;
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  z-index: 30;
+  z-index: 100;
   padding: 10px;
 }
 

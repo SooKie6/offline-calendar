@@ -10,22 +10,24 @@
 <div class="container">
   <div class="left-panel">
     <div class="header-bar">
-      <h2 id="ym-title">2026 年 11 月</h2>
+      <button class="date-title-btn" id="date-title-btn" title="选择年月">
+        <span id="ym-title">2026 年 12 月</span><span class="date-caret">▾</span>
+      </button>
       <div class="header-actions">
         <button class="help-btn" id="help-btn" title="设置与快捷键">?</button>
-        <button class="theme-btn" id="theme-btn" title="切换主题">主题</button>
-        <div class="year-month-control">
-          <button id="step-minus" title="上一个">−</button>
-          <button id="unit-year" class="unit">年</button>
-          <button id="unit-month" class="unit active">月</button>
-          <button id="step-plus" title="下一个">+</button>
+        <select class="theme-select" id="theme-select" title="选择主题"></select>
+      </div>
+      <div class="month-picker" id="month-picker">
+        <div class="picker-head">
+          <select id="picker-year"></select>
         </div>
+        <div class="month-grid" id="picker-months"></div>
+        <button id="picker-today">回到今天</button>
       </div>
     </div>
 
     <div class="week-header" id="week-header"></div>
     <div class="calendar-grid" id="calendar-grid"></div>
-    <button class="today-link" id="today-btn">回到今天</button>
   </div>
 
   <div class="right-panel">
