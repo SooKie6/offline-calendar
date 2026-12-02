@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>日历待办</title>
+  <title>大牛腿日历</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -127,7 +127,7 @@
       <div><kbd>Shift</kbd><kbd>↑</kbd><kbd>↓</kbd><span>上一年 / 下一年</span></div>
       <div><kbd>空格</kbd><kbd>Enter</kbd><kbd>Esc</kbd><span>回到今天</span></div>
     </div>
-    <div class="form-tip">日程提醒使用 uTools 本地通知，不联网，数据仅存本机。</div>
+    <div class="form-tip">日程提醒使用 uTools 本地通知，不联网。日程与设置保存在 uTools 数据库；开启账号同步后会在你的多设备间同步，不会发送给第三方。</div>
     <div class="modal-btns">
       <button class="save" id="app-close">知道了</button>
     </div>
@@ -145,7 +145,7 @@
       <label>API Key</label>
       <input type="text" id="weather-key" placeholder="和风天气 API Key">
     </div>
-    <div class="form-tip">不填写则完全不联网，日历、农历、节日、待办、城市列表全部本地运行。<br>填写后天气功能会把所选城市名发给和风天气做地点解析并获取天气；日程数据只保存在本机。<br>和风公共域名已停用，Host 请在控制台「设置」中查看。</div>
+    <div class="form-tip">不填写则完全不联网，日历、农历、节日、城市列表全部本地运行。<br>填写后天气功能会把所选城市名发给和风天气做地点解析并获取天气；天气 Host/Key 只保存在浏览器本地，不参与 uTools 账号同步。<br>日程与设置保存在 uTools 数据库，开启账号同步后会在你的多设备间同步，不会发送给第三方。和风公共域名已停用，Host 请在控制台「设置」中查看。</div>
     <div class="modal-btns">
       <button class="cancel" id="weather-cancel">取消</button>
       <button class="save" id="weather-save">保存</button>

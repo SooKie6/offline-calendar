@@ -1,8 +1,15 @@
 // uTools 8 插件入口
 utools.onPluginEnter(() => {
   todoData = loadTodos();
-  if (appInited) renderCalendar();
+  if (appInited) {
+    startClock();
+    renderCalendar();
+  }
 });
+
+if (typeof utools.onPluginOut === "function") {
+  utools.onPluginOut(() => stopClock());
+}
 
 if (typeof utools.onScheduleTrigger === "function") {
   utools.onScheduleTrigger(({ code }) => {
@@ -52,6 +59,7 @@ let todoData = loadTodos();
 let themeIndex = loadTheme();
 let appInited = false;
 let dom = null;
+let clockTimer = null;
 let weatherCache = { city: "", data: null, expire: 0 };
 
 function loadTodos() {
@@ -97,8 +105,43 @@ function setStorage(key, value) {
   }
 }
 
-let weatherHost = getStorage(WEATHER_HOST_KEY, "");
-let weatherKey = getStorage(WEATHER_KEY_KEY, DEFAULT_WEATHER_KEY);
+function getLocal(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value == null ? fallback : value;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function setLocal(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch (err) {
+    console.error("保存本地配置失败：", err);
+  }
+}
+
+function migrateWeatherCredentials() {
+  [WEATHER_HOST_KEY, WEATHER_KEY_KEY].forEach((key) => {
+    try {
+      if (!localStorage.getItem(key)) {
+        const synced = utools.dbStorage.getItem(key);
+        if (synced) {
+          localStorage.setItem(key, synced);
+          utools.dbStorage.removeItem(key);
+        }
+      }
+    } catch (err) {
+      console.log("迁移天气配置：", err.message);
+    }
+  });
+}
+
+migrateWeatherCredentials();
+
+let weatherHost = getLocal(WEATHER_HOST_KEY, "");
+let weatherKey = getLocal(WEATHER_KEY_KEY, DEFAULT_WEATHER_KEY);
 let selectedCity = getStorage(CITY_KEY, DEFAULT_CITY);
 let cityLocationCache = {};
 
@@ -264,13 +307,17 @@ function initApp() {
   dom.cityList.onclick = onCityListClick;
   document.addEventListener("click", onDocumentClick);
   document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopClock();
+    else startClock();
+  });
 
   dom.cityName.innerText = selectedCity.countyName || selectedCity.cityName || "选择城市";
   dom.themeBtn.innerText = THEMES[themeIndex].name;
+  configureWeatherHost();
   setStepUnit(stepUnit);
   renderWeekHeader();
-  updateClock();
-  setInterval(updateClock, 1000);
+  startClock();
   goToday();
   setTimeout(getWeather, 200);
 }
@@ -289,6 +336,30 @@ function stepBy(direction) {
 function updateClock() {
   const now = new Date();
   dom.clock.innerText = now.toTimeString().slice(0, 5);
+}
+
+function startClock() {
+  if (clockTimer) return;
+  updateClock();
+  clockTimer = setInterval(updateClock, 1000);
+}
+
+function stopClock() {
+  if (!clockTimer) return;
+  clearInterval(clockTimer);
+  clockTimer = null;
+}
+
+function configureWeatherHost() {
+  if (typeof window.utoolsApi?.setWeatherHost !== "function") return false;
+  if (!weatherHost) return true;
+  try {
+    window.utoolsApi.setWeatherHost(weatherHost);
+    return true;
+  } catch (err) {
+    if (dom) dom.weatherWind.innerText = err.message;
+    return false;
+  }
 }
 
 function renderWeekHeader() {
@@ -631,14 +702,15 @@ function delTodo(id) {
   renderCalendar();
 }
 
-// ========== 天气：通过 preload 的 Node 请求规避跨域 ==========
-async function requestJson(url) {
-  if (window.utoolsApi?.get) {
-    const res = await window.utoolsApi.get(url);
-    return res.data;
+// ========== 天气：只允许通过 preload 白名单请求 ==========
+async function requestQWeather(path, params) {
+  if (typeof window.utoolsApi?.qweatherGet !== "function") {
+    throw new Error("当前环境不支持安全天气请求");
   }
-  const res = await fetch(url);
-  return res.json();
+  if (!configureWeatherHost()) throw new Error("API Host 未授权");
+  const host = weatherHost || "devapi.qweather.com";
+  const res = await window.utoolsApi.qweatherGet(host, path, params);
+  return res.data;
 }
 
 function openWeatherSetting() {
@@ -652,10 +724,20 @@ function closeWeatherSetting() {
 }
 
 function saveWeatherSetting() {
-  weatherHost = dom.weatherHost.value.trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
-  weatherKey = dom.weatherKey.value.trim() || DEFAULT_WEATHER_KEY;
-  setStorage(WEATHER_HOST_KEY, weatherHost);
-  setStorage(WEATHER_KEY_KEY, weatherKey);
+  const host = dom.weatherHost.value.trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const key = dom.weatherKey.value.trim();
+  if (host && typeof window.utoolsApi?.setWeatherHost === "function") {
+    try {
+      window.utoolsApi.setWeatherHost(host);
+    } catch (err) {
+      dom.weatherWind.innerText = err.message;
+      return;
+    }
+  }
+  weatherHost = host;
+  weatherKey = key;
+  setLocal(WEATHER_HOST_KEY, weatherHost);
+  setLocal(WEATHER_KEY_KEY, weatherKey);
   weatherCache = { city: "", data: null, expire: 0 };
   closeWeatherSetting();
   getWeather();
@@ -718,8 +800,11 @@ function onCityListClick(event) {
 async function resolveCityLocation(city) {
   if (cityLocationCache[city.adCode]) return cityLocationCache[city.adCode];
   const name = city.cityName || city.countyName;
-  const url = `https://${weatherHost}/geo/v2/city/lookup?key=${weatherKey}&location=${encodeURIComponent(name)}&number=1`;
-  const data = await requestJson(url);
+  const data = await requestQWeather("/geo/v2/city/lookup", {
+    key: weatherKey,
+    location: name,
+    number: 1
+  });
   const loc = data.location && data.location[0];
   if (!loc) return null;
   cityLocationCache[city.adCode] = { id: loc.id, lat: loc.lat, lon: loc.lon };
@@ -745,8 +830,10 @@ async function getWeather() {
       dom.weatherWind.innerText = "未找到该城市";
       return;
     }
-    const url = `https://${weatherHost}/v7/weather/now?key=${weatherKey}&location=${loc.id}`;
-    const weatherJson = await requestJson(url);
+    const weatherJson = await requestQWeather("/v7/weather/now", {
+      key: weatherKey,
+      location: loc.id
+    });
     if (weatherJson.code === "200") {
       const label = cityLabel(selectedCity);
       weatherCache = { city: label, data: weatherJson.now, expire: nowTs + 30 * 60 * 1000 };
