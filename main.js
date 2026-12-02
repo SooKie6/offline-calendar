@@ -25,10 +25,19 @@ const Lunar = window.LunarCalendar;
 const CD = window.CalendarData;
 const CityData = window.CityData || [];
 const PROVINCE_MAP = window.CityProvinceMap || {};
+// 部分省市辖区县（如海南 4601xx/4602xx）在源数据里 cityName 为空，按行政区划前缀回填上级市
+const prefectureNames = {};
+CityData.forEach((city) => {
+  const code = String(city.adCode || "");
+  if (code.length === 6 && code.slice(4) === "00" && code.slice(2, 4) !== "00") {
+    prefectureNames[code.slice(0, 4)] = city.cityName || city.countyName || "";
+  }
+});
 const cityGroups = {};
 CityData.forEach((city) => {
-  const province = PROVINCE_MAP[city.adCode.slice(0, 2)] || "其他";
-  const cityName = city.cityName || city.countyName || "其他";
+  const code = String(city.adCode || "");
+  const province = PROVINCE_MAP[code.slice(0, 2)] || "其他";
+  const cityName = city.cityName || prefectureNames[code.slice(0, 4)] || city.countyName || "其他";
   if (!cityGroups[province]) cityGroups[province] = {};
   if (!cityGroups[province][cityName]) cityGroups[province][cityName] = [];
   cityGroups[province][cityName].push(city);
@@ -210,8 +219,21 @@ function getDateInfo(year, month, day) {
   const juJin = Math.round((date - today) / DAY_MS);
   const yearNumDay = Math.floor((date - new Date(year, 0, 1)) / DAY_MS) + 1;
 
-  const label = festival || lunar.lunarFestival || lunar.Term ||
-    (lunar.IDayCn === "初一" ? lunar.IMonthCn : lunar.IDayCn) || "";
+  // 小字标签优先级：节日 > 节气 > 农历日期；节日与节气单独标色，便于与平时区分
+  let label = "";
+  let labelType = "lunar";
+  if (festival) {
+    label = festival;
+    labelType = "festival";
+  } else if (lunar.lunarFestival) {
+    label = lunar.lunarFestival;
+    labelType = "festival";
+  } else if (lunar.Term) {
+    label = lunar.Term;
+    labelType = "term";
+  } else {
+    label = (lunar.IDayCn === "初一" ? lunar.IMonthCn : lunar.IDayCn) || "";
+  }
   const badge = isHoliday ? "休" : isWorkDay ? "班" : "";
 
   return {
@@ -221,7 +243,7 @@ function getDateInfo(year, month, day) {
     astro: getAstro(month, day), juJin, yearNumDay,
     yearNumWeek: Math.ceil(yearNumDay / 7),
     monthNumWeek: weekMonthIndex,
-    label, badge
+    label, labelType, badge
   };
 }
 
@@ -246,6 +268,8 @@ function initApp() {
     calendarGrid: document.getElementById("calendar-grid"),
     weekHeader: document.getElementById("week-header"),
     dateTitleBtn: document.getElementById("date-title-btn"),
+    prevMonthBtn: document.getElementById("prev-month-btn"),
+    nextMonthBtn: document.getElementById("next-month-btn"),
     monthPicker: document.getElementById("month-picker"),
     pickerYearBtn: document.getElementById("picker-year-btn"),
     pickerYearCurrent: document.getElementById("picker-year-current"),
@@ -305,6 +329,8 @@ function initApp() {
   mediaQuery.addEventListener("change", (event) => applyDark(event.matches));
 
   dom.dateTitleBtn.onclick = toggleMonthPicker;
+  dom.prevMonthBtn.onclick = () => changeMonth(-1);
+  dom.nextMonthBtn.onclick = () => changeMonth(1);
   dom.pickerYearBtn.onclick = togglePickerYearList;
   dom.pickerYearList.onclick = onPickerYearClick;
   dom.pickerToday.onclick = () => {
@@ -561,13 +587,14 @@ function createDayEl(info, isOther) {
   div.className = classes.join(" ");
 
   const hasTodo = todoData.some((item) => item.date === info.dateKey);
+  const labelClass = info.labelType === "lunar" ? "" : ` is-${info.labelType}`;
   div.innerHTML = `
+    ${info.badge ? `<span class="day-badge ${info.isWorkDay ? "work" : ""}">${info.badge}</span>` : ""}
     <div class="day-top">
       <span class="day-num">${info.day}</span>
-      ${info.badge ? `<span class="day-badge ${info.isWorkDay ? "work" : ""}">${info.badge}</span>` : ""}
       ${hasTodo ? '<span class="dot"></span>' : ""}
     </div>
-    <div class="day-label">${escapeHtml(info.label)}</div>
+    <div class="day-label${labelClass}">${escapeHtml(info.label)}</div>
   `;
   div.onclick = () => selectDate(info.dateKey, isOther);
   dom.calendarGrid.appendChild(div);
@@ -878,7 +905,7 @@ function toggleCitySelector(event) {
   if (open) {
     dom.citySearch.value = "";
     cityPickerState.province = provinceOf(selectedCity);
-    cityPickerState.city = selectedCity.cityName || "";
+    cityPickerState.city = cityNameOf(selectedCity);
     renderCityPicker("");
     dom.citySearch.focus();
   }
@@ -910,6 +937,11 @@ function cityLabel(city) {
     : city.countyName || city.cityName || "";
 }
 
+function cityNameOf(city) {
+  const code = String(city.adCode || "");
+  return city.cityName || prefectureNames[code.slice(0, 4)] || city.countyName || "";
+}
+
 function provinceOf(city) {
   return PROVINCE_MAP[String(city.adCode || "").slice(0, 2)] || "其他";
 }
@@ -935,15 +967,19 @@ function renderCityPicker(keyword) {
   if (k) {
     dom.cityColumns.style.display = "none";
     dom.cityResults.style.display = "block";
-    const results = CityData.filter((city) =>
-      [provinceOf(city), city.cityName, city.countyName, ...(city.cityPy || []), ...(city.countyPy || [])]
+    const matched = CityData.filter((city) =>
+      [provinceOf(city), cityNameOf(city), city.countyName, ...(city.cityPy || []), ...(city.countyPy || [])]
         .some((value) => String(value || "").toLowerCase().includes(k))
-    ).slice(0, 80);
+    );
+    const results = matched.slice(0, 200);
     dom.cityResults.innerHTML = results.length
       ? results.map((city) => `
           <button class="city-item result-item" data-adcode="${escapeHtml(city.adCode)}">
-            <span>${escapeHtml(provinceOf(city))} / ${escapeHtml(city.cityName)} / ${escapeHtml(city.countyName)}</span>
-          </button>`).join("")
+            <span>${escapeHtml(provinceOf(city))} / ${escapeHtml(cityNameOf(city))} / ${escapeHtml(city.countyName)}</span>
+          </button>`).join("") +
+        (matched.length > results.length
+          ? `<div class="city-empty">共匹配 ${matched.length} 条，仅显示前 ${results.length} 条，可继续输入缩小范围</div>`
+          : "")
       : '<div class="city-empty">没有匹配城市</div>';
     dom.cityResults.scrollTop = 0;
     return;
@@ -957,7 +993,7 @@ function renderCityPicker(keyword) {
 }
 
 function renderProvinceColumn() {
-  dom.provinceCol.innerHTML = '<div class="city-col-title">省 / 直辖市</div>' +
+  dom.provinceCol.innerHTML = `<div class="city-col-title">省 / 直辖市 · ${provinceNames.length}</div>` +
     provinceNames.map((name) => `
       <button class="city-item ${name === cityPickerState.province ? "active" : ""}" data-province="${escapeHtml(name)}">${escapeHtml(name)}</button>
     `).join("");
@@ -965,7 +1001,7 @@ function renderProvinceColumn() {
 
 function renderCityColumn() {
   const cities = Object.keys(cityGroups[cityPickerState.province] || {});
-  dom.cityCol.innerHTML = '<div class="city-col-title">市</div>' +
+  dom.cityCol.innerHTML = `<div class="city-col-title">市 · ${cities.length}</div>` +
     (cities.length
       ? cities.map((name) => `
           <button class="city-item ${name === cityPickerState.city ? "active" : ""}" data-city="${escapeHtml(name)}">${escapeHtml(name)}</button>
@@ -985,12 +1021,15 @@ function renderDistrictColumn() {
     .map((city) => `
       <button class="city-item ${city.adCode === selectedCity.adCode ? "active" : ""}" data-adcode="${escapeHtml(city.adCode)}">${escapeHtml(city.countyName)}</button>
     `).join("");
-  dom.districtCol.innerHTML = '<div class="city-col-title">区 / 县</div>' +
+  dom.districtCol.innerHTML = `<div class="city-col-title">区 / 县 · ${items.length}</div>` +
     `<button class="city-item city-all ${representative.adCode === selectedCity.adCode ? "active" : ""}" data-adcode="${escapeHtml(representative.adCode)}">全市 / 本市</button>` +
     districts;
 }
 
 function onCityPickerClick(event) {
+  // 列表面板会就地重渲染，被点击的按钮随即脱离 DOM；
+  // 若不阻止冒泡，document 上的“点击外部关闭”会把它当成外部点击而关掉整个面板。
+  event.stopPropagation();
   const provinceButton = event.target.closest("button[data-province]");
   if (provinceButton) {
     cityPickerState.province = provinceButton.dataset.province;

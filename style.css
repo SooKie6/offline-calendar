@@ -74,6 +74,37 @@ body {
   font-family: inherit;
 }
 
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.date-nav-btn:hover {
+  color: var(--main-color);
+  border-color: var(--main-color);
+  background: var(--main-color-soft);
+}
+
 .date-caret {
   font-size: 14px;
   color: var(--muted);
@@ -354,6 +385,9 @@ body {
 }
 
 .day-badge {
+  position: absolute;
+  top: 5px;
+  left: 6px;
   font-size: 10px;
   line-height: 1;
   color: #fff;
@@ -380,6 +414,23 @@ body {
 
 .calendar-day.is-workday .day-label {
   color: #d97706;
+}
+
+/* 节气与节日的农历小字单独配色，区别于普通农历日期 */
+.calendar-day .day-label.is-festival {
+  color: #d97706;
+}
+
+.calendar-day .day-label.is-term {
+  color: #0d9488;
+}
+
+body.utools-dark .calendar-day .day-label.is-festival {
+  color: #f2b24a;
+}
+
+body.utools-dark .calendar-day .day-label.is-term {
+  color: #3fc0ae;
 }
 
 .dot {
@@ -603,6 +654,9 @@ body {
   border-radius: 7px;
   cursor: pointer;
   font-family: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .city-item:hover {
