@@ -3,7 +3,9 @@ utools.onPluginEnter(() => {
   todoData = loadTodos();
   if (appInited) {
     startClock();
-    renderCalendar();
+    // uTools 会复用插件进程，currentYear / currentMonth / selectDay 都还是上一次打开时的值。
+    // 跨天后直接 renderCalendar() 会把「昨天」继续当成选中日，所以每次进入都必须回到当天。
+    goToday();
   }
 });
 
@@ -69,14 +71,17 @@ const THEMES = [
 ];
 
 let weekStart = Number(getStorage(WEEK_START_KEY, 0)) === 1 ? 1 : 0;
-let currentYear = new Date().getFullYear();
-let currentMonth = new Date().getMonth();
-let selectDay = "";
+// 模块加载时先按本地日历日初始化一次，initApp / onPluginEnter 再各自校准到当天
+const bootDate = new Date();
+let currentYear = bootDate.getFullYear();
+let currentMonth = bootDate.getMonth();
+let selectDay = formatDate(currentYear, currentMonth, bootDate.getDate());
 let todoData = loadTodos();
 let themeIndex = loadTheme();
 let appInited = false;
 let dom = null;
 let clockTimer = null;
+let lastTodayKey = "";
 let weatherCache = { city: "", data: null, expire: 0 };
 
 function loadTodos() {
@@ -161,6 +166,36 @@ function parseDateKey(key) {
   return new Date(y, m - 1, d);
 }
 
+// ========== 时区安全的日期换算 ==========
+// 一律用 Date.UTC 把「年月日」压成日历日序号再做加减：
+// 用本地零点的毫秒差除以固定 24 小时，在有夏令时的时区里会因为 23/25 小时的
+// 那一天而整体偏移一天（Date.UTC 会自动把越界的月/日进位，所以无需自己处理）。
+function toUtcDay(year, monthIndex, day) {
+  return Date.UTC(year, monthIndex, day) / DAY_MS;
+}
+
+function diffDays(yearA, monthIndexA, dayA, yearB, monthIndexB, dayB) {
+  return Math.round(toUtcDay(yearA, monthIndexA, dayA) - toUtcDay(yearB, monthIndexB, dayB));
+}
+
+function todayKey(now) {
+  const date = now || new Date();
+  return formatDate(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+// 「YYYY-MM-DD」+「HH:mm[:ss]」显式按本地时区组装时间戳。
+// 不要写成 new Date("2026-12-04T09:00:00")：无时区后缀的日期时间串在部分
+// Electron / V8 版本上被当成 UTC 解析，提醒会整体偏移一个时区差。
+function toLocalTimestamp(dateKey, timeText) {
+  const [y, m, d] = String(dateKey || "").split("-").map(Number);
+  const parts = String(timeText || "09:00").split(":").map(Number);
+  const hh = parts[0];
+  const mm = Number.isFinite(parts[1]) ? parts[1] : 0;
+  const ss = Number.isFinite(parts[2]) ? parts[2] : 0;
+  if (![y, m, d, hh].every(Number.isFinite)) return NaN;
+  return new Date(y, m - 1, d, hh, mm, ss).getTime();
+}
+
 // ========== 日期信息计算 ==========
 function getAstro(month, day) {
   const s = "魔羯水瓶双鱼白羊金牛双子巨蟹狮子处女天秤天蝎射手魔羯";
@@ -192,9 +227,8 @@ function getDateInfo(year, month, day) {
   const isWeekend = week === 0 || week === 6;
 
   const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const juJin = Math.round((date - today) / DAY_MS);
-  const yearNumDay = Math.floor((date - new Date(year, 0, 1)) / DAY_MS) + 1;
+  const juJin = diffDays(year, month - 1, day, now.getFullYear(), now.getMonth(), now.getDate());
+  const yearNumDay = diffDays(year, month - 1, day, year, 0, 1) + 1;
 
   // 小字标签优先级：节日 > 节气 > 农历日期；节日与节气单独标色，便于与平时区分
   let label = "";
@@ -462,6 +496,11 @@ function setPickerYear(year) {
 function updateClock() {
   const now = new Date();
   dom.clock.innerText = now.toTimeString().slice(0, 5);
+  // 插件一直开着跨过零点时，「今天」圆点与「距今天」必须跟着翻页，否则会停在昨天
+  const key = todayKey(now);
+  const crossedMidnight = lastTodayKey !== "" && key !== lastTodayKey;
+  lastTodayKey = key;
+  if (crossedMidnight) renderCalendar();
 }
 
 function startClock() {
@@ -627,7 +666,10 @@ function goToday() {
   const now = new Date();
   currentYear = now.getFullYear();
   currentMonth = now.getMonth();
-  selectDay = formatDate(now.getFullYear(), now.getMonth(), now.getDate());
+  // 只取本地日历日的年 / 月 / 日，不要经过 toISOString() 等 UTC 换算，
+  // 否则东八区 00:00-08:00、西半球任意时刻都会退回到昨天。
+  selectDay = todayKey(now);
+  lastTodayKey = selectDay;
   renderCalendar();
 }
 
@@ -776,7 +818,7 @@ function syncTodoReminder(todo) {
   }
   if (!todo.remind || !todo.date || typeof utools.requestSchedule !== "function") return;
 
-  const base = new Date(`${todo.date}T${todo.time || "09:00"}:00`).getTime();
+  const base = toLocalTimestamp(todo.date, todo.time);
   if (!Number.isFinite(base)) return;
   const trigger = base - (REMIND_OFFSETS[todo.remind] || 0);
   if (trigger <= Date.now()) return;
