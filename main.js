@@ -130,12 +130,14 @@ function setStorage(key, value) {
   }
 }
 
-// 天气源已换成 Open-Meteo（免费、无需注册和 Key），清掉历史和风凭据避免本地残留
+// 天气源已换成 Open-Meteo（免费、无需注册和 Key），清掉残留的和风凭据避免留在本地
 function clearLegacyWeatherCredentials() {
   LEGACY_QWEATHER_KEYS.forEach((key) => {
     try {
-      localStorage.removeItem(key);
-      utools.dbStorage.removeItem(key);
+      // 两个存储都先判断键在不在。dbStorage 随账号同步，无条件 removeItem 会让每次启动
+      // 都发一次无意义的删除请求；而这两个键自 1.0.1 换掉天气源后本来就不该存在
+      if (localStorage.getItem(key) !== null) localStorage.removeItem(key);
+      if (utools.dbStorage.getItem(key) != null) utools.dbStorage.removeItem(key);
     } catch (err) {
       console.log("清理旧天气配置：", err.message);
     }
