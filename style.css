@@ -17,6 +17,7 @@
   --chip-bg: #f3f3f6;
   --chip-text: #6f6f78;
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.14);
+  --shadow-selected: rgba(0, 0, 0, 0.22);
 
   /* 语义色：与主题色彻底解耦。玫红主题下「休」「节日」「待办」不能再是同一个色值 */
   --sem-holiday: #e11d48;
@@ -47,6 +48,8 @@ body.utools-dark {
   --chip-bg: #2e2e36;
   --chip-text: #a8a8b4;
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  /* 黑投影落在 #18181c 上会被吞掉，深色下要加深并放宽 */
+  --shadow-selected: rgba(0, 0, 0, 0.65);
 
   --sem-holiday: #f2648a;
   --sem-work: #f2b24a;
@@ -340,6 +343,8 @@ body {
 .week-header {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
+  /* 必须和 .calendar-grid 用同一个 gap，否则表头与日期列会逐列错位 */
+  gap: 3px;
   margin-bottom: 10px;
 }
 
@@ -359,6 +364,8 @@ body {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   grid-template-rows: repeat(6, minmax(0, 1fr));
+  /* 格子之间没有缝时，hover / 选中的底色会横向粘连成一整条色带，看不出边界 */
+  gap: 3px;
   flex: 1;
   min-height: 0;
 }
@@ -373,7 +380,7 @@ body {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  transition: background 0.15s;
+  transition: background 0.15s, box-shadow 0.15s;
 }
 
 .calendar-day:hover {
@@ -384,66 +391,47 @@ body {
   opacity: 1;
 }
 
-.calendar-day.today {
-  background: transparent;
-  outline: none;
-}
-
-/* 今天：数字用实心色块；选中：整格描边，两者一眼区分 */
-.calendar-day.today:not(.active) .day-num {
-  background: var(--main-color);
-  color: #fff;
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-
-.calendar-day.today.active {
-  background: var(--main-color);
-  color: #fff;
-}
-
-.calendar-day.today.active::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #fff;
-}
-
 .day-top {
   display: flex;
   align-items: center;
   gap: 3px;
 }
 
+/* 数字固定成等高的小盒子。原先靠药丸的 padding 撑开，
+   今天那一格的数字会比同排其它格子高出约 4px，整行基线跟着抖 */
 .day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  border-radius: 999px;
   font-size: 17px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
 }
 
 .calendar-day.is-weekend .day-num {
   color: var(--main-color);
 }
 
-.calendar-day.today.active .day-num,
-.calendar-day.today.active .day-label {
-  color: #fff;
-}
-
-.calendar-day.today:not(.active) .day-num {
+/* 今天：数字用实心药丸。必须排在周末规则之后——两者特异度相同，靠顺序让今天胜出 */
+.calendar-day.today .day-num {
   background: var(--main-color);
   color: #fff;
-  border-radius: 999px;
-  padding: 1px 8px;
 }
 
-.calendar-day.today:not(.active) .day-label {
+.calendar-day.today .day-label {
   color: var(--main-color);
+}
+
+/* 选中：整格描边 + 外投影。深色下 1.5px 内描边几乎看不见，投影补上层次。
+   今天=选中时不再把整格刷成主题色：右半屏本来就是同色大色块，两块实心会互相抢焦点 */
+.calendar-day.active {
+  background: var(--main-color-soft);
+  box-shadow: inset 0 0 0 1.5px var(--main-color), 0 5px 14px -6px var(--shadow-selected);
 }
 
 .day-badge {
