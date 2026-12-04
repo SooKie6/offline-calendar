@@ -1,4 +1,7 @@
 :root {
+  /* 声明了 color-scheme，原生的日期/时间选择器、下拉列表和滚动条才会跟着出深色版，
+     否则字段是深灰、弹出来的原生面板仍是白底 */
+  color-scheme: light;
   --main-color: #6d2f7d;
   --main-color-soft: #6d2f7d18;
   --bg: #ffffff;
@@ -18,6 +21,7 @@
   --chip-text: #6f6f78;
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.14);
   --shadow-selected: rgba(0, 0, 0, 0.22);
+  --scrim: rgba(0, 0, 0, 0.4);
 
   /* 语义色：与主题色彻底解耦。玫红主题下「休」「节日」「待办」不能再是同一个色值 */
   --sem-holiday: #e11d48;
@@ -38,6 +42,7 @@
 }
 
 body.utools-dark {
+  color-scheme: dark;
   --bg: #18181c;
   --text: #e2e8f0;
   --muted: #8b8b95;
@@ -52,6 +57,8 @@ body.utools-dark {
   --chip-bg: #2e2e36;
   --chip-text: #a8a8b4;
   --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+  /* 弹层本身是 #232329，40% 黑遮罩压不住它，深色下要加深 */
+  --scrim: rgba(0, 0, 0, 0.66);
   /* 黑投影落在 #18181c 上会被吞掉，深色下要加深并放宽 */
   --shadow-selected: rgba(0, 0, 0, 0.65);
 
@@ -618,30 +625,42 @@ body.utools-dark .chip-term {
 }
 
 .weather-card {
-  margin: 24px 0 18px;
+  margin: 18px 0 16px;
+}
+
+/* 城市在前、天气在后：原来是天气在上城市在下，读起来像「先报结果再报地点」 */
+.weather-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .weather-main {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .weather-visual {
-  width: 64px;
-  height: 64px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
 }
 
-.weather-visual g {
+/* 只隐藏状态分组本身，将来组内再加 <g> 组织图层也不会被误隐藏 */
+.weather-visual > g {
   display: none;
 }
 
-.weather-visual.icon-sunny .icon-sunny,
-.weather-visual.icon-cloudy .icon-cloudy,
-.weather-visual.icon-rain .icon-rain,
-.weather-visual.icon-snow .icon-snow,
-.weather-visual.icon-haze .icon-haze {
+.weather-visual.icon-sunny > .icon-sunny,
+.weather-visual.icon-cloudy > .icon-cloudy,
+.weather-visual.icon-rain > .icon-rain,
+.weather-visual.icon-snow > .icon-snow,
+.weather-visual.icon-haze > .icon-haze {
   display: inline;
 }
 
@@ -649,17 +668,25 @@ body.utools-dark .chip-term {
   min-width: 0;
 }
 
+/* 天气现象和温度并成一行：46px 的时钟和 30px 的温度是两个大数字锚点，
+   同栏同侧会把视觉重心劈成两半 */
+.weather-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .weather-info #weather-type {
   font-size: 13px;
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.88);
-  margin-bottom: 3px;
 }
 
 .weather-temp {
-  font-size: 30px;
-  font-weight: 500;
+  font-size: 22px;
+  font-weight: 600;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .weather-info #weather-wind {
@@ -667,20 +694,13 @@ body.utools-dark .chip-term {
   font-size: 11.5px;
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.75);
-  margin-top: 4px;
+  margin-top: 3px;
   cursor: pointer;
-  white-space: nowrap;
+  /* 失败原因是一整句中文，单行会被截成「（点右侧 …」，读者看不到"点右侧刷新重试" */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.weather-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.85);
 }
 
 .weather-actions {
@@ -955,12 +975,21 @@ body.utools-dark .chip-term {
 
 .empty-tip {
   text-align: center;
-  padding: 26px 0;
-  color: rgba(255, 255, 255, 0.72);
+  padding: 22px 0 20px;
+  color: rgba(255, 255, 255, 0.9);
   font-size: 13px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px dashed rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  /* 虚线框看起来像"待填写的输入区"，空态应该是实心卡片 */
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
+}
+
+.empty-tip::after {
+  content: "点右上「+ 新建」添加";
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .todo-item {
@@ -1005,7 +1034,7 @@ body.utools-dark .chip-term {
 .modal {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--scrim);
   display: none;
   align-items: center;
   justify-content: center;

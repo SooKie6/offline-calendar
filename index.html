@@ -49,26 +49,43 @@
     <div class="clock" id="clock">--:--</div>
 
     <div class="weather-card">
-      <div class="weather-main">
-        <svg class="weather-visual icon-sunny" id="weather-visual" viewBox="0 0 64 64" aria-hidden="true">
-          <g class="icon-sunny"><circle cx="32" cy="32" r="18" fill="#ffd400"/></g>
-          <g class="icon-cloudy"><circle cx="24" cy="27" r="14" fill="#fff"/><circle cx="40" cy="34" r="17" fill="#e6e9ef"/></g>
-          <g class="icon-rain"><circle cx="32" cy="25" r="17" fill="#cfd8e3"/><path d="M22 45l-3 8M32 45l-3 8M42 45l-3 8" stroke="#4aa3ff" stroke-width="3" stroke-linecap="round"/></g>
-          <g class="icon-snow"><circle cx="32" cy="25" r="17" fill="#e8eef5"/><circle cx="24" cy="48" r="2.5" fill="#7cc7ff"/><circle cx="32" cy="51" r="2.5" fill="#7cc7ff"/><circle cx="40" cy="48" r="2.5" fill="#7cc7ff"/></g>
-          <g class="icon-haze"><circle cx="32" cy="32" r="17" fill="#c9ced6"/><path d="M18 34h28M20 40h24" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
-        </svg>
-        <div class="weather-info">
-          <div id="weather-type">天气</div>
-          <div class="weather-temp" id="weather-temp">--°C</div>
-          <div id="weather-wind">未配置天气接口</div>
-        </div>
-      </div>
       <div class="weather-top">
         <button class="city-select-btn" id="city-select-btn" title="选择城市" aria-label="选择城市" aria-expanded="false" aria-controls="city-selector">
           <span id="city-name">北京</span><span class="city-caret" aria-hidden="true">▾</span>
         </button>
         <div class="weather-actions">
           <button id="refresh-weather" title="刷新天气" aria-label="刷新天气">↻</button>
+        </div>
+      </div>
+      <div class="weather-main">
+        <svg class="weather-visual icon-sunny" id="weather-visual" viewBox="0 0 64 64" aria-hidden="true">
+          <g class="icon-sunny">
+            <circle cx="32" cy="32" r="13" fill="#ffd84d"/>
+            <path d="M32 7v7M32 50v7M7 32h7M50 32h7M14.4 14.4l5 5M44.6 44.6l5 5M49.6 14.4l-5 5M19.4 44.6l-5 5"
+                  stroke="#ffd84d" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <g class="icon-cloudy">
+            <circle cx="23" cy="23" r="10" fill="#ffd84d"/>
+            <path d="M22 50a11 11 0 0 1-.6-21.9A14 14 0 0 1 48.3 31 9.5 9.5 0 0 1 47 50z" fill="#fff"/>
+          </g>
+          <g class="icon-rain">
+            <path d="M22 42a11 11 0 0 1-.6-21.9A14 14 0 0 1 48.3 23 9.5 9.5 0 0 1 47 42z" fill="#fff"/>
+            <path d="M23 47l-2.5 9M33 47l-2.5 9M43 47l-2.5 9"
+                  stroke="#bfe3ff" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+          <g class="icon-snow">
+            <path d="M22 42a11 11 0 0 1-.6-21.9A14 14 0 0 1 48.3 23 9.5 9.5 0 0 1 47 42z" fill="#fff"/>
+            <path d="M22 48v9M18 50.5l8 4M26 50.5l-8 4M40 48v9M36 50.5l8 4M44 50.5l-8 4"
+                  stroke="#dff1ff" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+          <g class="icon-haze">
+            <path d="M22 38a11 11 0 0 1-.6-21.9A14 14 0 0 1 48.3 19 9.5 9.5 0 0 1 47 38z" fill="#fff" opacity=".88"/>
+            <path d="M14 46h30M20 53h30" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".72"/>
+          </g>
+        </svg>
+        <div class="weather-info">
+          <div class="weather-line"><span id="weather-type">天气</span><span class="weather-temp" id="weather-temp">--°C</span></div>
+          <div id="weather-wind">未配置天气接口</div>
         </div>
       </div>
       <div class="city-selector" id="city-selector">
