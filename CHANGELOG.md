@@ -72,6 +72,7 @@
 - 深色模式下年月弹层、主题下拉、城市选择器、日期详情卡、日程表单、设置弹层仍是纯白底黑字（十余处写死的 `#fff` / `#2c2c2e`），与深色日历割裂
 - 星期表头、农历小字、跨月日期等颜色此前散落地写死，深色下不跟随
 - 天气请求失败时，界面可能直接出现 `ECONNABORTED`、`HPE_INVALID_METHOD` 这类英文错误码。`preload.js` 的 `describeError` 兜底分支会把 `code` 拼进文案，与同文件「界面上不出现英文」的目标自相矛盾。现在补齐 14 个常见错误码映射、`HPE_*` 按前缀归类、`socket hang up` 一类无 code 的英文 message 也归到「连接被中断」；仍未预料到的错误只写 `console.warn`，界面统一显示「天气服务暂时不可用，请稍后重试」
+- 模块加载时的 `clearLegacyWeatherCredentials()` 会无条件对 `calendar/qweatherHost`、`calendar/qweatherKey` 各调一次 `utools.dbStorage.removeItem`。这两个键自 1.0.1 换掉天气源后就不该存在，等于每次启动都向随账号同步的数据库发两次无意义的删除请求。现在先判断键是否存在再决定删不删，升级用户（1.0.0 残留凭据）的清理路径保持不变
 
 ## 1.0.2（2026-12-04）
 
