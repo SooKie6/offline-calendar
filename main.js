@@ -67,7 +67,9 @@ const THEMES = [
   { name: "海蓝", color: "#3b82f6" },
   { name: "青碧", color: "#0d9488" },
   { name: "暖橙", color: "#ea580c" },
-  { name: "玫红", color: "#e11d48" }
+  // 玫红原本取 #e11d48，和「休」的语义红完全同值，主题色与状态色无法区分；
+  // 语义色是节假日日历的通用约定，改主题而不是改语义色
+  { name: "玫红", color: "#be185d" }
 ];
 
 let weekStart = Number(getStorage(WEEK_START_KEY, 0)) === 1 ? 1 : 0;
@@ -83,6 +85,7 @@ let dom = null;
 let clockTimer = null;
 let lastTodayKey = "";
 let weatherCache = { city: "", data: null, expire: 0 };
+let isDark = false;
 
 function loadTodos() {
   try {
@@ -147,8 +150,16 @@ let cityLocationCache = {};
 let cityPickerState = { province: "", city: "" };
 
 function applyTheme() {
-  document.documentElement.style.setProperty("--main-color", THEMES[themeIndex].color);
-  document.documentElement.style.setProperty("--main-color-soft", THEMES[themeIndex].color + "22");
+  const color = THEMES[themeIndex].color;
+  document.documentElement.style.setProperty("--main-color", color);
+  // 深色底 #18181c 上 13% 的主题色几乎看不出来，选中格和 hover 都会消失，深色下提到 27%
+  document.documentElement.style.setProperty("--main-color-soft", color + (isDark ? "44" : "22"));
+}
+
+function applyDark(dark) {
+  isDark = Boolean(dark);
+  document.body.classList.toggle("utools-dark", isDark);
+  applyTheme();
 }
 
 function escapeHtml(str) {
@@ -329,9 +340,8 @@ function initApp() {
     appClose: document.getElementById("app-close")
   };
 
-  applyTheme();
   const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  const applyDark = (dark) => document.body.classList.toggle("utools-dark", dark);
+  // applyDark 内部会再跑一次 applyTheme，深色下的主题色浓度才正确
   applyDark(typeof utools !== "undefined" && utools.isDarkColors ? utools.isDarkColors() : mediaQuery.matches);
   mediaQuery.addEventListener("change", (event) => applyDark(event.matches));
 

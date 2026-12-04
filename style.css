@@ -5,6 +5,31 @@
   --text: #2c2c2e;
   --muted: #8f8f98;
   --line: #e8e8ec;
+
+  /* 浮层（弹层、下拉、详情卡、模态框、表单）统一走这组变量，深色下整套换掉，
+     不再出现深色日历里嵌一块纯白卡片的割裂感 */
+  --surface: #ffffff;
+  --surface-text: #2c2c2e;
+  --surface-sub: #4c4c55;
+  --surface-faint: #999999;
+  --surface-line: #ececf0;
+  --surface-input-line: #dcdce2;
+  --chip-bg: #f3f3f6;
+  --chip-text: #6f6f78;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.14);
+
+  /* 语义色：与主题色彻底解耦。玫红主题下「休」「节日」「待办」不能再是同一个色值 */
+  --sem-holiday: #e11d48;
+  --sem-work: #d97706;
+  --sem-term: #0f766e;
+  --sem-on: #ffffff;          /* 压在语义色块上的文字色 */
+
+  /* 跨月日期：深色下要压得更低，浅色保持淡灰 */
+  --other-num: #cfd2d8;
+  --other-label: #d5d8dd;
+
+  /* hover 底色跟随主题，不再写死淡紫 */
+  --hover-tint: var(--main-color-soft);
 }
 
 body.utools-dark {
@@ -12,13 +37,34 @@ body.utools-dark {
   --text: #e2e8f0;
   --muted: #8b8b95;
   --line: #33333a;
+
+  --surface: #232329;
+  --surface-text: #e2e8f0;
+  --surface-sub: #b6b6c0;
+  --surface-faint: #7a7a85;
+  --surface-line: #33333a;
+  --surface-input-line: #3d3d46;
+  --chip-bg: #2e2e36;
+  --chip-text: #a8a8b4;
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.5);
+
+  --sem-holiday: #f2648a;
+  --sem-work: #f2b24a;
+  --sem-term: #3fc0ae;
+  --sem-on: #18181c;
+
+  --other-num: #4d4d58;
+  --other-label: #4d4d58;
 }
 
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  font-family: "Microsoft Yahei", system-ui, sans-serif;
+  /* uTools 插件跑在 win / mac / linux 三端，只写雅黑会让 mac、linux 直接掉到
+     兜底字体，中文观感和设计稿差一截 */
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -121,10 +167,10 @@ body {
   top: calc(100% + 8px);
   left: 0;
   width: 300px;
-  background: #fff;
-  color: #2c2c2e;
+  background: var(--surface);
+  color: var(--surface-text);
   border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-pop);
   padding: 14px;
   z-index: 80;
 }
@@ -160,10 +206,10 @@ body {
 
 .month-grid button {
   padding: 8px 0;
-  border: 1px solid #ececf0;
+  border: 1px solid var(--surface-line);
   border-radius: 8px;
-  background: #fff;
-  color: #555;
+  background: var(--surface);
+  color: var(--surface-sub);
   cursor: pointer;
   font-size: 13px;
 }
@@ -255,10 +301,10 @@ body {
   min-width: 120px;
   max-height: 220px;
   overflow-y: auto;
-  background: #fff;
-  color: #2c2c2e;
+  background: var(--surface);
+  color: var(--surface-text);
   border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-pop);
   padding: 6px;
   z-index: 120;
 }
@@ -274,7 +320,7 @@ body {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: #4c4c55;
+  color: var(--surface-sub);
   padding: 7px 9px;
   font-size: 12px;
   cursor: pointer;
@@ -282,7 +328,7 @@ body {
 }
 
 .custom-select-list button:hover {
-  background: #f3eef5;
+  background: var(--hover-tint);
   color: var(--main-color);
 }
 
@@ -299,7 +345,7 @@ body {
 
 .week-header span {
   text-align: center;
-  color: #96969f;
+  color: var(--muted);
   font-size: 14px;
   font-weight: 500;
   padding: 6px 0;
@@ -407,57 +453,58 @@ body {
   font-size: 10px;
   line-height: 1;
   color: #fff;
-  background: #e11d48;
+  background: var(--sem-holiday);
   border-radius: 4px;
   padding: 2px 4px;
 }
 
 .day-badge.work {
-  background: #d97706;
+  background: var(--sem-work);
 }
 
 .day-label {
   margin-top: 4px;
   font-size: 12px;
-  color: #8b8b95;
+  color: var(--muted);
   white-space: nowrap;
   letter-spacing: 0.2px;
 }
 
 .calendar-day.is-holiday .day-label {
-  color: #e11d48;
+  color: var(--sem-holiday);
 }
 
 .calendar-day.is-workday .day-label {
-  color: #d97706;
+  color: var(--sem-work);
 }
 
 /* 节气与节日的农历小字单独配色，区别于普通农历日期 */
 .calendar-day .day-label.is-festival {
-  color: #d97706;
+  color: var(--sem-work);
 }
 
 .calendar-day .day-label.is-term {
-  color: #0d9488;
+  color: var(--sem-term);
 }
 
-body.utools-dark .calendar-day .day-label.is-festival {
-  color: #f2b24a;
-}
-
-body.utools-dark .calendar-day .day-label.is-term {
-  color: #3fc0ae;
+/* 语义色在深色底上饱和度过高会刺眼，统一降一档；
+   压在这些色块上的文字要跟着反转，否则浅粉配白字根本读不出来 */
+body.utools-dark .day-badge,
+body.utools-dark .chip-badge,
+body.utools-dark .chip-festival,
+body.utools-dark .chip-term {
+  color: var(--sem-on);
 }
 
 /* 跨月日期：只淡化文字，节假日「休/班」角标仍要看得清 */
 .calendar-day.other-month .day-num {
-  color: #cfd2d8;
+  color: var(--other-num);
 }
 
 .calendar-day.other-month .day-label,
 .calendar-day.other-month .day-label.is-festival,
 .calendar-day.other-month .day-label.is-term {
-  color: #d5d8dd;
+  color: var(--other-label);
 }
 
 .calendar-day.other-month .day-badge {
@@ -466,11 +513,6 @@ body.utools-dark .calendar-day .day-label.is-term {
 
 .calendar-day.other-month .dot {
   opacity: 0.45;
-}
-
-body.utools-dark .calendar-day.other-month .day-num,
-body.utools-dark .calendar-day.other-month .day-label {
-  color: #4d4d58;
 }
 
 /* 选中日期：非今天时也要有明显标记 */
@@ -487,7 +529,7 @@ body.utools-dark .calendar-day.other-month .day-label {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #e11d48;
+  background: var(--sem-holiday);
 }
 
 .right-panel {
@@ -633,11 +675,12 @@ body.utools-dark .calendar-day.other-month .day-label {
   top: 100%;
   right: 0;
   left: auto;
-  width: 540px;
-  background: #fff;
-  color: #2c2c2e;
+  /* 右面板只占约 34% 宽，固定 540px 在窄窗口下会顶出屏幕左边界 */
+  width: min(540px, 92vw);
+  background: var(--surface);
+  color: var(--surface-text);
   border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--shadow-pop);
   z-index: 200;
   padding: 12px;
 }
@@ -648,7 +691,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 
 #city-search {
   width: 100%;
-  border: 1px solid #e6e6eb;
+  border: 1px solid var(--surface-input-line);
   border-radius: 8px;
   padding: 8px 11px;
   font-size: 13px;
@@ -669,7 +712,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 .city-col {
   max-height: 260px;
   overflow-y: auto;
-  border-right: 1px solid #f0f0f3;
+  border-right: 1px solid var(--surface-line);
   padding-right: 6px;
 }
 
@@ -681,7 +724,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 .city-col-title {
   padding: 4px 8px 8px;
   font-size: 11px;
-  color: #999;
+  color: var(--surface-faint);
   letter-spacing: 0.5px;
 }
 
@@ -697,7 +740,7 @@ body.utools-dark .calendar-day.other-month .day-label {
   text-align: left;
   border: none;
   background: transparent;
-  color: #4c4c55;
+  color: var(--surface-sub);
   padding: 7px 8px;
   font-size: 13px;
   border-radius: 7px;
@@ -709,7 +752,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 }
 
 .city-item:hover {
-  background: #f5f1f6;
+  background: var(--hover-tint);
   color: var(--main-color);
 }
 
@@ -720,7 +763,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 }
 
 .city-item.city-all {
-  color: #8a8a94;
+  color: var(--surface-faint);
 }
 
 .result-item span {
@@ -733,13 +776,13 @@ body.utools-dark .calendar-day.other-month .day-label {
 .city-empty {
   padding: 16px 8px;
   text-align: center;
-  color: #999;
+  color: var(--surface-faint);
   font-size: 12px;
 }
 
 .date-detail {
-  background: #fff;
-  color: #2c2c2e;
+  background: var(--surface);
+  color: var(--surface-text);
   border-radius: 14px;
   padding: 14px 16px;
   margin-bottom: 18px;
@@ -754,13 +797,13 @@ body.utools-dark .calendar-day.other-month .day-label {
 .detail-title span {
   font-size: 13px;
   font-weight: 400;
-  color: #8b8b93;
+  color: var(--muted);
   margin-left: 6px;
 }
 
 .detail-lunar {
   font-size: 13px;
-  color: #7c7c85;
+  color: var(--muted);
   margin-top: 3px;
 }
 
@@ -775,22 +818,23 @@ body.utools-dark .calendar-day.other-month .day-label {
   font-size: 11.5px;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #f3f3f6;
-  color: #6f6f78;
+  background: var(--chip-bg);
+  color: var(--chip-text);
 }
 
 .chip-badge {
-  background: #e11d48;
+  background: var(--sem-holiday);
   color: #fff;
 }
 
+/* 节日 chip 与格内节日小字取同一个语义色；此前用主题色，玫红主题下会和「休」撞车 */
 .chip-festival {
-  background: var(--main-color);
+  background: var(--sem-work);
   color: #fff;
 }
 
 .chip-term {
-  background: #0d9488;
+  background: var(--sem-term);
   color: #fff;
 }
 
@@ -907,8 +951,8 @@ body.utools-dark .calendar-day.other-month .day-label {
 
 .modal-box {
   width: 420px;
-  background: #fff;
-  color: #2c2c2e;
+  background: var(--surface);
+  color: var(--surface-text);
   border-radius: 14px;
   padding: 24px;
 }
@@ -928,7 +972,7 @@ body.utools-dark .calendar-day.other-month .day-label {
 
 .form-tip {
   font-size: 12px;
-  color: #888;
+  color: var(--surface-faint);
   line-height: 1.6;
   margin-bottom: 12px;
 }
@@ -941,10 +985,10 @@ body.utools-dark .calendar-day.other-month .day-label {
 .segment button {
   flex: 1;
   padding: 8px 0;
-  border: 1px solid #dcdce2;
+  border: 1px solid var(--surface-input-line);
   border-radius: 8px;
-  background: #fff;
-  color: #666;
+  background: var(--surface);
+  color: var(--surface-sub);
   cursor: pointer;
 }
 
@@ -964,19 +1008,19 @@ body.utools-dark .calendar-day.other-month .day-label {
   gap: 6px;
   padding: 5px 0;
   font-size: 13px;
-  color: #555;
+  color: var(--surface-sub);
 }
 
 .shortcut-list kbd {
   min-width: 24px;
   text-align: center;
   padding: 2px 6px;
-  border: 1px solid #dcdce2;
+  border: 1px solid var(--surface-input-line);
   border-radius: 5px;
-  background: #f7f7f9;
+  background: var(--chip-bg);
   font-family: inherit;
   font-size: 11px;
-  color: #444;
+  color: var(--surface-sub);
 }
 
 .shortcut-list span {
@@ -991,11 +1035,11 @@ label {
 
 input, textarea, select {
   width: 100%;
-  border: 1px solid #dcdce2;
+  border: 1px solid var(--surface-input-line);
   border-radius: 8px;
   padding: 10px;
-  background: #fff;
-  color: #2c2c2e;
+  background: var(--surface);
+  color: var(--surface-text);
 }
 
 .modal-btns {
@@ -1013,8 +1057,8 @@ input, textarea, select {
 }
 
 .cancel {
-  background: #ededf0;
-  color: #555;
+  background: var(--chip-bg);
+  color: var(--surface-sub);
 }
 
 .save {
