@@ -288,6 +288,7 @@ function initApp() {
   dom = {
     ymTitle: document.getElementById("ym-title"),
     calendarGrid: document.getElementById("calendar-grid"),
+    yearMark: document.getElementById("year-mark"),
     weekHeader: document.getElementById("week-header"),
     dateTitleBtn: document.getElementById("date-title-btn"),
     prevMonthBtn: document.getElementById("prev-month-btn"),
@@ -579,12 +580,16 @@ function closeAppModal() {
 function renderCalendar() {
   if (!dom?.calendarGrid) return;
   dom.ymTitle.innerText = `${currentYear} 年 ${currentMonth + 1} 月`;
-  dom.calendarGrid.innerHTML = "";
 
   const firstDay = new Date(currentYear, currentMonth, 1);
   const lastDay = new Date(currentYear, currentMonth + 1, 0);
   const prevLastDay = new Date(currentYear, currentMonth, 0);
   const startWeek = (firstDay.getDay() - weekStart + 7) % 7;
+  // 只渲染到补齐最后一周，不再机械补满 6 行。补满时第 6 行几乎全是跨月日，
+  // 既没有留白可用，年份标记也只能压在数字上；改成按周收拢后底部自然腾出一条带
+  const weekRows = Math.ceil((startWeek + lastDay.getDate()) / 7);
+  dom.calendarGrid.style.setProperty("--week-rows", String(weekRows));
+  dom.calendarGrid.innerHTML = "";
 
   for (let i = startWeek; i > 0; i--) {
     const d = prevLastDay.getDate() - i + 1;
@@ -597,16 +602,27 @@ function renderCalendar() {
     createDayEl(getDateInfo(currentYear, currentMonth + 1, i), false);
   }
 
-  let totalRender = startWeek + lastDay.getDate();
-  let nextDay = 1;
-  while (totalRender + nextDay <= 42) {
-    const nm = currentMonth === 11 ? 0 : currentMonth + 1;
-    const ny = currentMonth === 11 ? currentYear + 1 : currentYear;
-    createDayEl(getDateInfo(ny, nm + 1, nextDay++), true);
+  const nm = currentMonth === 11 ? 0 : currentMonth + 1;
+  const ny = currentMonth === 11 ? currentYear + 1 : currentYear;
+  const tail = weekRows * 7 - (startWeek + lastDay.getDate());
+  for (let i = 1; i <= tail; i++) {
+    createDayEl(getDateInfo(ny, nm + 1, i), true);
   }
 
+  renderYearMark();
   renderDetail();
   renderTodoList();
+}
+
+// 底部年份标记：大号年份 + 该月所属的农历年干支与生肖
+function renderYearMark() {
+  if (!dom.yearMark) return;
+  const lunar = Lunar.solar2lunar(currentYear, currentMonth + 1, 1) || {};
+  const sub = [lunar.gzYear ? `${lunar.gzYear}年` : "", lunar.Animal ? `${lunar.Animal}年` : ""]
+    .filter(Boolean).join(" · ");
+  dom.yearMark.innerHTML =
+    `<span class="year-mark-sub">${escapeHtml(sub)}</span>` +
+    `<span class="year-mark-num">${currentYear}</span>`;
 }
 
 function createDayEl(info, isOther) {

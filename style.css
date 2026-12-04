@@ -363,11 +363,56 @@ body {
 .calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: repeat(6, minmax(0, 1fr));
+  /* 行数由 renderCalendar 按当月实际占几周写进来（5 或 6），不再固定 6 行 */
+  grid-template-rows: repeat(var(--week-rows, 6), minmax(0, 1fr));
   /* 格子之间没有缝时，hover / 选中的底色会横向粘连成一整条色带，看不出边界 */
   gap: 3px;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+}
+
+/* 底部年份标记带：原来被第 6 行跨月日占掉的空间。
+   标记走文档流而不是绝对定位，所以物理上不可能压到日期数字 */
+.year-mark {
+  flex: 0 1 78px;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-right: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 低透明度必须配粗字重：细体在 5% 左右会被反锯齿啃掉笔画，看起来是脏灰而不是水印 */
+.year-mark-num {
+  font-size: 54px;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  opacity: 0.055;
+}
+
+.year-mark-sub {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  padding-bottom: 4px;
+  color: var(--text);
+  opacity: 0.14;
+}
+
+body.utools-dark .year-mark-num {
+  opacity: 0.09;
+}
+
+body.utools-dark .year-mark-sub {
+  opacity: 0.2;
 }
 
 .calendar-day {
