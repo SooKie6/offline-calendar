@@ -23,6 +23,8 @@
   --sem-holiday: #e11d48;
   --sem-work: #d97706;
   --sem-term: #0f766e;
+  /* 待办标记此前借用「休」的红，等于把「有安排」说成「放假」，给它一个独立色 */
+  --sem-todo: #16a34a;
   --sem-on: #ffffff;          /* 压在语义色块上的文字色 */
 
   /* 跨月日期：深色下要压得更低，浅色保持淡灰 */
@@ -31,6 +33,8 @@
 
   /* hover 底色跟随主题，不再写死淡紫 */
   --hover-tint: var(--main-color-soft);
+  /* 格子 hover 用中性底，与「选中」的主题底拉开 */
+  --tint-neutral: #f1f2f4;
 }
 
 body.utools-dark {
@@ -54,7 +58,9 @@ body.utools-dark {
   --sem-holiday: #f2648a;
   --sem-work: #f2b24a;
   --sem-term: #3fc0ae;
+  --sem-todo: #4ade80;
   --sem-on: #18181c;
+  --tint-neutral: #26262e;
 
   --other-num: #4d4d58;
   --other-label: #4d4d58;
@@ -416,6 +422,16 @@ body.utools-dark .year-mark-sub {
 }
 
 .calendar-day {
+  /* 格子现在是原生 button，先把浏览器默认外观清掉，再走原来的 flex 布局 */
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  border: none;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: center;
   min-height: 0;
   height: 100%;
   border-radius: 12px;
@@ -428,8 +444,16 @@ body.utools-dark .year-mark-sub {
   transition: background 0.15s, box-shadow 0.15s;
 }
 
+/* hover 用中性底，选中用主题底：两者此前同为 --main-color-soft，
+   鼠标划过已选中的格子时完全没有反馈 */
 .calendar-day:hover {
-  background: var(--main-color-soft);
+  background: var(--tint-neutral);
+}
+
+.calendar-day:focus-visible {
+  outline: 2px solid var(--main-color);
+  outline-offset: -2px;
+  z-index: 2;
 }
 
 .calendar-day.other-month {
@@ -479,6 +503,10 @@ body.utools-dark .year-mark-sub {
   box-shadow: inset 0 0 0 1.5px var(--main-color), 0 5px 14px -6px var(--shadow-selected);
 }
 
+.calendar-day.active:hover {
+  box-shadow: inset 0 0 0 1.5px var(--main-color), 0 7px 18px -5px var(--shadow-selected);
+}
+
 .day-badge {
   position: absolute;
   top: 5px;
@@ -496,6 +524,8 @@ body.utools-dark .year-mark-sub {
 }
 
 .day-label {
+  /* 格子改成 button 后内部只能用 phrasing 元素，这里靠 display 还原原来 div 的排布 */
+  display: block;
   margin-top: 4px;
   font-size: 12px;
   color: var(--muted);
@@ -562,7 +592,7 @@ body.utools-dark .chip-term {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--sem-holiday);
+  background: var(--sem-todo);
 }
 
 .right-panel {
@@ -1097,4 +1127,54 @@ input, textarea, select {
 .save {
   background: var(--main-color);
   color: #fff;
+}
+
+/* ============================================================
+   键盘焦点与动效
+   uTools 本身就是 Alt+Space 键盘唤起的工具，焦点环必须可见
+   ============================================================ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--main-color);
+  outline-offset: 2px;
+}
+
+/* 深色下主题色描边在深色浮层上偏弱，补一圈浅色外环 */
+body.utools-dark button:focus-visible,
+body.utools-dark input:focus-visible,
+body.utools-dark textarea:focus-visible,
+body.utools-dark select:focus-visible {
+  outline-color: #dbeafe;
+}
+
+/* 月历格子铺满整块区域，外描边会盖住相邻格子，改成内描边 */
+.calendar-day:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

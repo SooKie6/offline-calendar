@@ -11,17 +11,17 @@
   <div class="left-panel">
     <div class="header-bar">
       <div class="date-nav">
-        <button class="date-nav-btn" id="prev-month-btn" title="上一月">‹</button>
-        <button class="date-title-btn" id="date-title-btn" title="选择年月">
-          <span id="ym-title">2026 年 12 月</span><span class="date-caret">▾</span>
+        <button class="date-nav-btn" id="prev-month-btn" title="上一月" aria-label="上一月">‹</button>
+        <button class="date-title-btn" id="date-title-btn" title="选择年月" aria-label="选择年月" aria-expanded="false" aria-controls="month-picker">
+          <span id="ym-title">2026 年 12 月</span><span class="date-caret" aria-hidden="true">▾</span>
         </button>
-        <button class="date-nav-btn" id="next-month-btn" title="下一月">›</button>
+        <button class="date-nav-btn" id="next-month-btn" title="下一月" aria-label="下一月">›</button>
       </div>
       <div class="header-actions">
-        <button class="help-btn" id="help-btn" title="设置与快捷键">?</button>
+        <button class="help-btn" id="help-btn" title="设置与快捷键" aria-label="设置与快捷键">?</button>
         <div class="custom-select" id="theme-wrap">
-          <button class="custom-select-btn" id="theme-btn" title="选择主题">
-            <span id="theme-current">韵紫</span><span class="caret">▾</span>
+          <button class="custom-select-btn" id="theme-btn" title="选择主题" aria-label="选择主题" aria-expanded="false" aria-controls="theme-list">
+            <span id="theme-current">韵紫</span><span class="caret" aria-hidden="true">▾</span>
           </button>
           <div class="custom-select-list" id="theme-list"></div>
         </div>
@@ -29,7 +29,7 @@
       <div class="month-picker" id="month-picker">
         <div class="picker-head">
           <div class="custom-select" id="picker-year-wrap">
-            <button class="custom-select-btn" id="picker-year-btn">
+            <button class="custom-select-btn" id="picker-year-btn" aria-label="选择年份" aria-expanded="false" aria-controls="picker-year-list">
               <span id="picker-year-current">2026 年</span><span class="caret">▾</span>
             </button>
             <div class="custom-select-list" id="picker-year-list"></div>
@@ -40,8 +40,8 @@
       </div>
     </div>
 
-    <div class="week-header" id="week-header"></div>
-    <div class="calendar-grid" id="calendar-grid"></div>
+    <div class="week-header" id="week-header" aria-hidden="true"></div>
+    <div class="calendar-grid" id="calendar-grid" role="group" aria-label="月历"></div>
     <div class="year-mark" id="year-mark" aria-hidden="true"></div>
   </div>
 
@@ -64,15 +64,17 @@
         </div>
       </div>
       <div class="weather-top">
-        <button class="city-select-btn" id="city-select-btn" title="选择城市">
-          <span id="city-name">北京</span><span class="city-caret">▾</span>
+        <button class="city-select-btn" id="city-select-btn" title="选择城市" aria-label="选择城市" aria-expanded="false" aria-controls="city-selector">
+          <span id="city-name">北京</span><span class="city-caret" aria-hidden="true">▾</span>
         </button>
-      <div class="weather-actions">
-        <button id="refresh-weather" title="刷新天气">↻</button>
-      </div>
+        <div class="weather-actions">
+          <button id="refresh-weather" title="刷新天气" aria-label="刷新天气">↻</button>
+        </div>
       </div>
       <div class="city-selector" id="city-selector">
-        <input type="text" id="city-search" placeholder="搜索省 / 市 / 区县 / 拼音">
+        <label class="sr-only" for="city-search">搜索城市</label>
+        <input type="text" id="city-search" placeholder="搜索省 / 市 / 区县 / 拼音" aria-label="搜索省 / 市 / 区县 / 拼音">
+
         <div class="city-columns" id="city-columns">
           <div class="city-col" id="province-col"></div>
           <div class="city-col" id="city-col"></div>
@@ -92,38 +94,38 @@
   </div>
 </div>
 
-<div class="modal" id="todo-modal">
+<div class="modal" id="todo-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-box">
     <h3 id="modal-title">新建日程</h3>
     <input type="hidden" id="todo-id">
     <div class="form-item">
-      <label>标题</label>
+      <label for="todo-title">标题</label>
       <input type="text" id="todo-title" placeholder="输入日程标题">
     </div>
     <div class="form-row">
       <div class="form-item">
-        <label>日期</label>
+        <label for="todo-date">日期</label>
         <input type="date" id="todo-date">
       </div>
       <div class="form-item">
-        <label>时间</label>
+        <label for="todo-time">时间</label>
         <input type="time" id="todo-time">
       </div>
     </div>
-      <div class="form-item">
-        <label>备注</label>
-        <textarea id="todo-desc" rows="3" placeholder="备注信息"></textarea>
-      </div>
-      <div class="form-item">
-        <label>提醒</label>
-        <select id="todo-remind">
-          <option value="">不提醒</option>
-          <option value="ontime">准时提醒</option>
-          <option value="10m">提前 10 分钟</option>
-          <option value="1h">提前 1 小时</option>
-          <option value="1d">提前 1 天</option>
-        </select>
-      </div>
+    <div class="form-item">
+      <label for="todo-desc">备注</label>
+      <textarea id="todo-desc" rows="3" placeholder="备注信息"></textarea>
+    </div>
+    <div class="form-item">
+      <label for="todo-remind">提醒</label>
+      <select id="todo-remind">
+        <option value="">不提醒</option>
+        <option value="ontime">准时提醒</option>
+        <option value="10m">提前 10 分钟</option>
+        <option value="1h">提前 1 小时</option>
+        <option value="1d">提前 1 天</option>
+      </select>
+    </div>
     <div class="modal-btns">
       <button class="cancel" id="modal-cancel">取消</button>
       <button class="save" id="modal-save">保存</button>
@@ -131,21 +133,21 @@
   </div>
 </div>
 
-<div class="modal" id="app-modal">
+<div class="modal" id="app-modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
   <div class="modal-box">
-    <h3>设置与快捷键</h3>
+    <h3 id="app-modal-title">设置与快捷键</h3>
     <div class="form-item">
-      <label>每周起始</label>
-      <div class="segment">
-        <button id="week-sunday">周日</button>
-        <button id="week-monday">周一</button>
+      <label id="week-start-label">每周起始</label>
+      <div class="segment" role="group" aria-labelledby="week-start-label">
+        <button id="week-sunday" aria-pressed="true">周日</button>
+        <button id="week-monday" aria-pressed="false">周一</button>
       </div>
     </div>
     <div class="form-item">
-      <label>天气</label>
-      <div class="segment">
-        <button id="weather-on">开启</button>
-        <button id="weather-off">关闭</button>
+      <label id="weather-switch-label">天气</label>
+      <div class="segment" role="group" aria-labelledby="weather-switch-label">
+        <button id="weather-on" aria-pressed="true">开启</button>
+        <button id="weather-off" aria-pressed="false">关闭</button>
       </div>
     </div>
     <div class="shortcut-list">

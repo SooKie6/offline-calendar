@@ -162,6 +162,13 @@ function applyDark(dark) {
   applyTheme();
 }
 
+// 开关类按钮：视觉 active 与 aria-pressed 必须一起改，否则读屏听不出哪个是选中项
+function setPressed(el, pressed) {
+  if (!el) return;
+  el.classList.toggle("active", pressed);
+  el.setAttribute("aria-pressed", pressed ? "true" : "false");
+}
+
 function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -403,12 +410,14 @@ function toggleThemeList() {
     renderThemeList();
     dom.themeList.classList.add("open");
     dom.themeBtn.classList.add("open");
+    dom.themeBtn.setAttribute("aria-expanded", "true");
   }
 }
 
 function closeThemeList() {
   dom.themeList.classList.remove("open");
   dom.themeBtn.classList.remove("open");
+  dom.themeBtn.setAttribute("aria-expanded", "false");
 }
 
 function onThemeListClick(event) {
@@ -441,11 +450,13 @@ function openMonthPicker() {
   renderMonthPicker();
   dom.monthPicker.classList.add("open");
   dom.dateTitleBtn.classList.add("open");
+  dom.dateTitleBtn.setAttribute("aria-expanded", "true");
 }
 
 function closeMonthPicker() {
   dom.monthPicker.classList.remove("open");
   dom.dateTitleBtn.classList.remove("open");
+  dom.dateTitleBtn.setAttribute("aria-expanded", "false");
   closePickerYearList();
 }
 
@@ -464,12 +475,14 @@ function togglePickerYearList() {
     renderPickerYears();
     dom.pickerYearList.classList.add("open");
     dom.pickerYearBtn.classList.add("open");
+    dom.pickerYearBtn.setAttribute("aria-expanded", "true");
   }
 }
 
 function closePickerYearList() {
   dom.pickerYearList.classList.remove("open");
   dom.pickerYearBtn.classList.remove("open");
+  dom.pickerYearBtn.setAttribute("aria-expanded", "false");
 }
 
 function onPickerYearClick(event) {
@@ -546,11 +559,17 @@ function renderWeekHeader() {
     .join("");
 }
 
+function syncSwitchButtons() {
+  setPressed(dom.weekSunday, weekStart === 0);
+  setPressed(dom.weekMonday, weekStart === 1);
+  setPressed(dom.weatherOnBtn, weatherOn);
+  setPressed(dom.weatherOffBtn, !weatherOn);
+}
+
 function setWeekStart(value) {
   weekStart = value;
   setStorage(WEEK_START_KEY, weekStart);
-  dom.weekSunday.classList.toggle("active", weekStart === 0);
-  dom.weekMonday.classList.toggle("active", weekStart === 1);
+  syncSwitchButtons();
   renderWeekHeader();
   renderCalendar();
 }
@@ -558,17 +577,13 @@ function setWeekStart(value) {
 function setWeatherOn(value) {
   weatherOn = Boolean(value);
   setStorage(WEATHER_ON_KEY, weatherOn ? 1 : 0);
-  dom.weatherOnBtn.classList.toggle("active", weatherOn);
-  dom.weatherOffBtn.classList.toggle("active", !weatherOn);
+  syncSwitchButtons();
   weatherCache = { city: "", data: null, expire: 0 };
   getWeather();
 }
 
 function openAppModal() {
-  dom.weekSunday.classList.toggle("active", weekStart === 0);
-  dom.weekMonday.classList.toggle("active", weekStart === 1);
-  dom.weatherOnBtn.classList.toggle("active", weatherOn);
-  dom.weatherOffBtn.classList.toggle("active", !weatherOn);
+  syncSwitchButtons();
   dom.appModal.style.display = "flex";
 }
 
@@ -579,7 +594,11 @@ function closeAppModal() {
 // ========== 日历渲染 ==========
 function renderCalendar() {
   if (!dom?.calendarGrid) return;
-  dom.ymTitle.innerText = `${currentYear} 年 ${currentMonth + 1} 月`;
+  const monthLabel = `${currentYear} 年 ${currentMonth + 1} 月`;
+  dom.ymTitle.innerText = monthLabel;
+  dom.calendarGrid.setAttribute("aria-label", `${monthLabel} 月历`);
+  // 重绘会把全部格子 DOM 换掉，先记下焦点是不是落在月历里，画完再还给选中日那一格
+  const hadGridFocus = dom.calendarGrid.contains(document.activeElement);
 
   const firstDay = new Date(currentYear, currentMonth, 1);
   const lastDay = new Date(currentYear, currentMonth + 1, 0);
@@ -612,6 +631,10 @@ function renderCalendar() {
   renderYearMark();
   renderDetail();
   renderTodoList();
+  if (hadGridFocus) {
+    const current = dom.calendarGrid.querySelector('[aria-selected="true"]');
+    if (current) current.focus();
+  }
 }
 
 // 底部年份标记：大号年份 + 该月所属的农历年干支与生肖
@@ -626,7 +649,9 @@ function renderYearMark() {
 }
 
 function createDayEl(info, isOther) {
-  const div = document.createElement("div");
+  // 格子做成原生 button：Tab 能进来、Enter/Space 能选中、读屏会播报，
+  // 用 div + onclick 这三件事全都做不到
+  const cell = document.createElement("button");
   const classes = ["calendar-day"];
   if (isOther) classes.push("other-month");
   if (info.isToday) classes.push("today");
@@ -634,20 +659,34 @@ function createDayEl(info, isOther) {
   if (info.isHoliday) classes.push("is-holiday");
   if (info.isWorkDay) classes.push("is-workday");
   if (info.isWeekend && !isOther) classes.push("is-weekend");
-  div.className = classes.join(" ");
+  cell.type = "button";
+  cell.className = classes.join(" ");
 
   const hasTodo = todoData.some((item) => item.date === info.dateKey);
   const labelClass = info.labelType === "lunar" ? "" : ` is-${info.labelType}`;
-  div.innerHTML = `
+  const selected = info.dateKey === selectDay;
+  // 角标「休/班」和底部小红点都是纯视觉信号，读屏必须靠 aria-label 拿到同等信息
+  const spoken = [`${info.year}年${info.month}月${info.day}日`, info.weekStr];
+  if (info.label) spoken.push(info.label);
+  if (info.badge) spoken.push(info.isWorkDay ? "调休上班" : "法定节假日");
+  if (info.isToday) spoken.push("今天");
+  if (hasTodo) spoken.push("有日程");
+  cell.setAttribute("aria-label", spoken.join("，"));
+  cell.setAttribute("aria-selected", selected ? "true" : "false");
+  if (info.isToday) cell.setAttribute("aria-current", "date");
+  // roving tabindex：Tab 只在月历里停一次并落在选中日，方向键在文档级已能走完整张月历
+  cell.tabIndex = selected ? 0 : -1;
+
+  cell.innerHTML = `
     ${info.badge ? `<span class="day-badge ${info.isWorkDay ? "work" : ""}">${info.badge}</span>` : ""}
-    <div class="day-top">
+    <span class="day-top">
       <span class="day-num">${info.day}</span>
       ${hasTodo ? '<span class="dot"></span>' : ""}
-    </div>
-    <div class="day-label${labelClass}">${escapeHtml(info.label)}</div>
+    </span>
+    <span class="day-label${labelClass}">${escapeHtml(info.label)}</span>
   `;
-  div.onclick = () => selectDate(info.dateKey, isOther);
-  dom.calendarGrid.appendChild(div);
+  cell.onclick = () => selectDate(info.dateKey, isOther);
+  dom.calendarGrid.appendChild(cell);
 }
 
 function selectDate(dateKey, switchMonth) {
@@ -928,6 +967,7 @@ function toggleCitySelector(event) {
   event.stopPropagation();
   const open = dom.citySelector.classList.toggle("open");
   dom.citySelectBtn.classList.toggle("open", open);
+  dom.citySelectBtn.setAttribute("aria-expanded", open ? "true" : "false");
   if (open) {
     dom.citySearch.value = "";
     cityPickerState.province = provinceOf(selectedCity);
@@ -940,6 +980,7 @@ function toggleCitySelector(event) {
 function closeCitySelector() {
   dom.citySelector.classList.remove("open");
   dom.citySelectBtn.classList.remove("open");
+  dom.citySelectBtn.setAttribute("aria-expanded", "false");
 }
 
 function onDocumentClick(event) {
